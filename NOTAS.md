@@ -91,6 +91,15 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   Pruebas: remote-test.sh common; OS9DSK=build/dragon-common.img os9-test.sh y os9r-test.sh.
   En disco duro, OS-9 es mucho más rápido: put de 5000 B en 6,7 s (disquete: 60 s).
 
+- (2026-12-05) HDB-DOS no admite unidades mayores de 630 sectores (FAT RS-DOS de 68 gránulos;
+  rbsuper/HDB-DOS multiplican por $276). Por eso la imagen común lleva ahora solo 2 unidades
+  HDB-DOS al final y NitrOS-9 el resto (mkcommon.sh [MB [UNIDADES]], por defecto 64 y 2;
+  partición de 259624 sectores, ROM build/hdbdos-common.rom).
+- (2026-12-05) Disquete OS-9 v1.2: tools/mkos9v12.sh BASE.vdk → build/os9v12-dragondrop.vdk con
+  dragondrop, dragonsend, dragonr y dterm (os9/build.sh hace build/dterm-dd51 desde nitros9
+  level1/cmds/dterm.asm con DD51=1). startup: printerr, setime </term, load acia51,
+  xmode /t1 baud=6, go51. os9-test y os9r-test (con OS9PRE) pasan en 51 columnas.
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=16807 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.

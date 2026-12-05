@@ -39,7 +39,7 @@ hdbdos)
 common)
     cp build/dragon-common.img "$run/t.img"
     tools/patchhost.py "$run/t.img" 127.0.0.1:$((PORT + 2))   # DRAGONR.BIN on drive 0
-    media=(-cart-type ide -cart-rom build/hdbdos-ff50-o65536.rom -load-hd0 "$run/t.img") ;;
+    media=(-cart-type ide -cart-rom build/hdbdos-common.rom -load-hd0 "$run/t.img") ;;
 esac
 
 setsid "$DD" serve --port $PORT --bind 127.0.0.1 --no-ap --no-announce -v > "$run/server.log" 2>&1 &
@@ -88,7 +88,8 @@ if [ $DOS = common ]; then   # the files must not touch the NitrOS-9 kernel trac
         && ok "pista del núcleo intacta" || fail "pista del núcleo cambiada"
 import sys
 img = open(sys.argv[1], "rb"); k = open(sys.argv[2], "rb").read()
-start = (65536 + 34 * 18) * 512             # HDB-DOS drive 0, track 34
+img.seek(0); ofs = int.from_bytes(img.read(3), "big") // 2   # DD.TOT / 2
+start = (ofs + 34 * 18) * 512               # HDB-DOS drive 0, track 34
 got = b""
 for i in range(18):
     img.seek(start + i * 512); got += img.read(256)

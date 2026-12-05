@@ -19,10 +19,10 @@ d=$run/t.${OS9DSK##*.}
 cp "$OS9DSK" "$d"
 os9 copy -r build/dragonr "$d,CMDS/dragonr" && os9 attr -e -pe "$d,CMDS/dragonr" > /dev/null
 case $OS9DSK in   # .img: the IDE hard disk of tools/mkcommon.sh
-*.img) dev=/dd; media=(-cart-type ide -cart-rom "${HDBROM:-build/hdbdos-ff50-o65536.rom}" -load-hd0 "$d"); boot=' DOS\r' ;;
+*.img) dev=/dd; media=(-cart-type ide -cart-rom "${HDBROM:-build/hdbdos-common.rom}" -load-hd0 "$d"); boot=' DOS\r' ;;
 *)     dev=/d0; media=(-cart dragondos -load-fd0 "$d"); boot=' BOOT\r' ;;
 esac
-printf 'chd '$dev'\rdragonr 127.0.0.1:%s\r' $((PORT + 2)) > "$run/startup"
+printf "${OS9PRE:-}"'chd '$dev'\rdragonr 127.0.0.1:%s\r' $((PORT + 2)) > "$run/startup"
 os9 del "$d,startup"; os9 copy -r "$run/startup" "$d,startup"
 
 setsid "$DD" serve --port $PORT --bind 127.0.0.1 --no-ap --no-announce -v > "$run/server.log" 2>&1 &

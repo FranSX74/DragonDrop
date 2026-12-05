@@ -5,7 +5,7 @@
 # Needs XRoar_Ferpect (the modem), the NitrOS-9 Dragon 64 disk
 # (OS9DSK, default the d64 floppy recipe of ~/Work/nitros9) and toolshed.
 # OS9DSK=build/dragon-common.img: the IDE hard disk of tools/mkcommon.sh,
-# booted with DOS from HDB-DOS (HDBROM, default build/hdbdos-ff50-o65536.rom).
+# booted with DOS from HDB-DOS (HDBROM, default build/hdbdos-common.rom).
 set -u
 cd "$(dirname "$0")/.."
 XROAR=${XROAR:-$HOME/Work/XRoar_Ferpect/build/src/xroar}
@@ -33,7 +33,7 @@ os9 copy -r "$run/all.bin" "$d,ALL.BIN"
 os9 copy -r "$run/up.bin" "$d,UP.BIN"
 # OS-9 v1.2 of Dragon Data: OS9PRE='setime 86/01/01 00:00:00\rload /d0/cmds/acia51\r'
 case $OS9DSK in
-*.img) dev=/dd; media=(-cart-type ide -cart-rom "${HDBROM:-build/hdbdos-ff50-o65536.rom}" -load-hd0 "$d"); boot=' DOS\r' ;;
+*.img) dev=/dd; media=(-cart-type ide -cart-rom "${HDBROM:-build/hdbdos-common.rom}" -load-hd0 "$d"); boot=' DOS\r' ;;
 *)     dev=/d0; media=(-cart dragondos -load-fd0 "$d"); boot=' BOOT\r' ;;
 esac
 printf "${OS9PRE:-}"'chd '$dev'\rdragonsend %s ALL.BIN UP.BIN\rdragondrop %s\r' "$H" "$H" > "$run/startup"
