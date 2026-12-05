@@ -8,11 +8,14 @@ package main
 //              f d e u D Z answers of the file transfers
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +62,7 @@ type Remote struct {
 	pongSeq   int
 	replies   []frame // file transfer frames
 	xfer      sync.Mutex
+	up        *Upload // DragonSend upload; only the reader goroutine uses it
 }
 
 type RemoteJSON struct {
@@ -151,7 +155,9 @@ func (r *Remote) reader(conn net.Conn) {
 				}
 				f := frame{buf[0], append([]byte(nil), buf[3:3+size]...)}
 				buf = buf[3+size:]
-				r.frame(f)
+				if !r.upFrame(conn, f) {
+					r.frame(f)
+				}
 			}
 		}
 		if err != nil {
@@ -166,6 +172,12 @@ func (r *Remote) reader(conn net.Conn) {
 			}
 			break
 		}
+	}
+	if r.up != nil {
+		r.state.mu.Lock()
+		r.up.drop("err")
+		r.state.mu.Unlock()
+		r.up = nil
 	}
 	r.mu.Lock()
 	if r.sock == conn {
@@ -517,4 +529,114 @@ func remoteDeliver(st *State, stop <-chan struct{}) {
 		}
 		st.mu.Unlock()
 	}
+}
+
+// upFrame handles a DragonSend upload: W name (answer w), D data, Z end
+// (answer w). It runs in the reader goroutine, outside r.mu. False if the
+// frame is not part of an upload.
+func (r *Remote) upFrame(conn net.Conn, f frame) bool {
+	st := r.state
+	answer := func(status byte) {
+		r.mu.Lock()
+		r.seen = now()
+		if r.sock == conn {
+			r.send('w', []byte{status})
+		}
+		r.mu.Unlock()
+	}
+	switch {
+	case f.kind == 'W':
+		name := f.payload
+		if i := bytes.IndexByte(name, 0); i >= 0 {
+			name = name[:i]
+		}
+		ip := clientIPOf(conn.RemoteAddr())
+		st.mu.Lock()
+		if r.up != nil {
+			r.up.drop("err")
+			r.up = nil
+		}
+		err := os.MkdirAll(st.inbox, 0o755)
+		var u *Upload
+		if err == nil {
+			u, err = newUpload(safeMSXName(string(name)), 0, st.inbox, ip)
+		}
+		if err == nil {
+			st.uploads[u.ID] = u
+			st.incoming = append([]*Upload{u}, st.incoming...)
+			if len(st.incoming) > History {
+				st.incoming = st.incoming[:History]
+			}
+			r.up = u
+			st.log("upload start", u.Name)
+		} else {
+			st.log("upload", string(name), err)
+		}
+		st.mu.Unlock()
+		st.touch()
+		if err != nil {
+			answer(2)
+		} else {
+			answer(0)
+		}
+		return true
+	case f.kind == 'D' && r.up != nil:
+		u := r.up
+		st.mu.Lock()
+		_, err := u.fh.Write(f.payload)
+		u.Received += len(f.payload)
+		u.Size = u.Received
+		u.Last = now()
+		if err != nil {
+			st.log("upload", u.Name, err)
+			u.drop("err")
+			r.up = nil
+		}
+		st.mu.Unlock()
+		r.mu.Lock()
+		r.seen = now()
+		r.mu.Unlock()
+		st.touch()
+		return true
+	case f.kind == 'Z' && r.up != nil:
+		u := r.up
+		r.up = nil
+		st.mu.Lock()
+		err := u.fh.Sync()
+		if e := u.fh.Close(); err == nil {
+			err = e
+		}
+		u.fh = nil
+		if err == nil && (len(f.payload) == 0 || f.payload[0] != 0) {
+			err = errors.New("el Dragon no pudo leer el archivo")
+		}
+		final := ""
+		if err == nil {
+			final = filepath.Join(u.Folder, freeName(u.Folder, u.Name))
+			err = os.Rename(u.tmp, final)
+		}
+		delete(st.uploads, u.ID)
+		if err != nil {
+			st.log("upload end", u.Name, err)
+			u.drop("err")
+		} else {
+			u.Final = final
+			u.Status = "ok"
+			t := now()
+			u.Finished = &t
+			st.log("upload done", final)
+		}
+		ok := u.Status == "ok"
+		size := u.Size
+		st.mu.Unlock()
+		st.touch()
+		if ok {
+			notify("Recibido del Dragon", fmt.Sprintf("%s (%s)", filepath.Base(final), human(size)), false)
+			answer(0)
+		} else {
+			answer(2)
+		}
+		return true
+	}
+	return false
 }

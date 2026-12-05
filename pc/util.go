@@ -390,7 +390,7 @@ func defaultInbox() string {
 	if d == "" || d == home() {
 		d = filepath.Join(home(), "Downloads")
 	}
-	return filepath.Join(d, "MSX")
+	return filepath.Join(d, "Dragon")
 }
 
 func inboxDir(cfg Config) string {

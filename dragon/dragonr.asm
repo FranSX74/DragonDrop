@@ -39,8 +39,6 @@ CURPOS              equ       $88
 TIMER               equ       $0112
 RVEC4               equ       $016A       ; console input
 RVEC17              equ       $0191       ; error driver
-LINEIN              equ       $B5C6       ; read a line into LINBUF
-LINBUF              equ       $02DC
 CHROUT              equ       $A002       ; [CHROUT] = put A to DEVNUM
 CONIN               equ       $B50A       ; get A from DEVNUM (8 bits)
 POLCAT              equ       $A000       ; [POLCAT] = scan the keyboard
@@ -832,35 +830,68 @@ dm1                 jsr       [POLCAT]
                     bra       dm1
 xm_end              clr       xmode
 xm_ret              rts
-msg_drop            fcc       "DRAGONDROP: WAITING FOR FILES"
+
+* Read a line of up to 12 characters into rxbuf (ends with 0), with
+* echo. Left arrow rubs out. Carry set on BREAK.
+readname            ldx       #rxbuf
+rn_get              pshs      x
+                    jsr       CONIN       ; waits: our hook, so files go on
+                    puls      x
+                    cmpa      #3
+                    beq       rn_brk
+                    cmpa      #13
+                    beq       rn_end
+                    cmpa      #8
+                    beq       rn_bs
+                    cmpa      #' '
+                    blo       rn_get
+                    cmpx      #rxbuf+12
+                    bhs       rn_get
+                    sta       ,x+
+                    pshs      x
+                    jsr       [CHROUT]
+                    puls      x
+                    bra       rn_get
+rn_bs               cmpx      #rxbuf
+                    beq       rn_get
+                    leax      -1,x
+                    pshs      x
+                    jsr       [CHROUT]
+                    puls      x
+                    bra       rn_get
+rn_end              clr       ,x
+                    lda       #13
+                    jsr       [CHROUT]
+                    andcc     #$FE
+                    rts
+rn_brk              lda       #13
+                    jsr       [CHROUT]
+                    orcc      #1
+                    rts
+msg_drop            fcc       "DRAGONDROP: WAITING FOR FILES,"
                     fcb       13
                     fcc       "(BREAK TO STOP)"
                     fcb       13,0
 
 * DragonSend: EXEC &H7409. Ask for a file name, send it to the PC.
 sendmain            jsr       install
-                    bcs       xm_ret
+                    lbcs       xm_ret
                     lda       #1
                     sta       xmode
 sm_ask              ldx       #msg_file
                     jsr       msg
-                    jsr       LINEIN      ; X = LINBUF-1, carry = BREAK
-                    bcs       xm_end
-                    ldd       #$5546      ; frame "U" layout for getname
+                    jsr       readname    ; into rxbuf, carry = BREAK
+                    lbcs      xm_end
+                    lda       #'U         ; frame U layout for getname
                     sta       rxtype
-                    ldx       #rxbuf
-                    ldu       #LINBUF
-sm1                 lda       ,u+
-                    sta       ,x+
-                    bne       sm1
                     jsr       getname
-                    bcs       xm_end      ; empty line: stop
+                    lbcs       xm_end      ; empty line: stop
 * wait for the line to the PC
 sm_wait             tst       online
                     bne       sm_go
                     jsr       [POLCAT]
                     cmpa      #3
-                    beq       xm_end
+                    lbeq       xm_end
                     jsr       netpoll
                     bra       sm_wait
 sm_go               jsr       msg_name
@@ -932,7 +963,7 @@ ww2                 tst       online
 ww_no               orcc      #1
                     rts
 
-msg_file            fcc       "SEND FILE (EMPTY ENDS)"
+msg_file            fcc       "FILE TO SEND? "
                     fcb       0
 msg_nf              fcc       " NOT FOUND"
                     fcb       13,0
