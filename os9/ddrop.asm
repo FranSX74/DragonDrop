@@ -43,6 +43,7 @@ t1path              rmb       1         device path number
 fpath               rmb       1         file path number
 saved               rmb       1         bit 0 path 0, bit 2 device
 online              rmb       1
+kpath               rmb       1         path for the keyboard (0 or 1)
 pbfull              rmb       1         one byte pushed back
 pbbyte              rmb       1
 rtype               rmb       1         frame type
@@ -182,6 +183,16 @@ opened              sta       <t1path
                     ora       <saved
                     sta       <saved
 raw1
+* From a procedure file path 0 is not the keyboard: then use path 1
+                    clra
+                    leax      work,u
+                    ldb       #SS.Opt
+                    os9       I$GetStt
+                    lda       work,u
+                    cmpa      #DT.SCF
+                    beq       raw1a
+                    inc       <kpath
+raw1a
                   ENDC
                     lda       #1        ; no page pause on the output
                     leax      opt1,u
@@ -266,11 +277,11 @@ ml3                 leax      m_lost,pcr
                     bra       mainlp
 
 * Carry set if the user wants to stop (BREAK, Q or ESC)
-chkkey              clra
+chkkey              lda       <kpath
                     ldb       #SS.Ready
                     os9       I$GetStt
                     bcs       ck9
-                    clra
+                    lda       <kpath
                     leax      key,u
                     ldy       #1
                     os9       I$Read
@@ -779,8 +790,11 @@ pl1                 lda       ,y+
                     leay      -1,y
                     lda       #1
                     os9       I$Write
-                    lda       #C$CR
-                    bra       putc
+                    leax      athcmd+3,pcr ; CR, with the line feed
+                    ldy       #1
+                    lda       #1
+                    os9       I$WritLn
+                    rts
 
 * Hang up: +++ then ATH. hangup0 only if online.
 hangup              tst       <online

@@ -12,6 +12,15 @@ Parte de [MSXRemote](https://github.com/FranSX74/MSXRemote): el servicio del PC 
 
 Los tres usan el mismo `DRAGONR.BIN` (unos 2 KB, en `$7400`). Los cargadores hacen `CLEAR 200,&H73FF` y lo cargan si no está ya en memoria.
 
+En NitrOS-9 (y OS-9) hay dos órdenes, en `os9/`:
+
+| En NitrOS-9 | Qué hace |
+| --- | --- |
+| `dragondrop [host:puerto]` | Llama al PC y espera archivos; el PC también puede leer archivos del directorio de datos. BREAK o Q sale. |
+| `dragonsend [host:puerto] archivo...` | Llama al PC, manda los archivos a la bandeja y cuelga. |
+
+Usan `/T1` (driver `sc6551` en `$FF04`, 9600 baudios). Sin `host:puerto` llaman a `127.0.0.1:8192`.
+
 ## Requisitos
 
 - Dragon 64 con el 6551 en `$FF04` y un módem Hayes que acepte `ATDT host:puerto`.
@@ -53,6 +62,7 @@ Velocidad medida en XRoar a 19200 baudios: con disquete DOSplus, unos 270 B/s al
 
 - Dragon: `dragon/build.sh` (necesita lwasm de LWTOOLS, `bin2cas.pl` y `dgndos`/`decb` de Toolshed). Deja en `build/` el binario DragonDOS (`DRAGONR.BIN`), el DECB, la cinta y el disco `dragon.dsk` con los cargadores.
 - HDB-DOS para XRoar: `tools/mkhdbdos.sh` (HDB-DOS 1.5 LBA para Dragon con la interfaz IDE en `$FF50`).
+- NitrOS-9: `os9/build.sh` (lwasm y las fuentes de NitrOS-9 en `NITROS9DIR`, por defecto `~/Work/nitros9`). Deja `build/dragondrop` y `build/dragonsend`; cópialos a `CMDS` con `os9 copy` y `os9 attr -e -pe`.
 - PC: `pc/build.sh`.
 
 ## Protocolo
@@ -70,8 +80,12 @@ Con XRoar_Ferpect (módem en el puerto 8192):
 test/remote-test.sh dragondos
 test/remote-test.sh hdbdos
 test/dropsend-test.sh
+test/os9-test.sh
 ```
+
+En NitrOS-9 a 9600 baudios: unos 400 B/s al escribir en el Dragon y 1 KB/s al leer.
 
 ## Pendiente
 
-- NitrOS-9 / OS-9: dragondrop y dragonsend sobre `/T1`, y DragonR si es posible.
+- OS-9 de Dragon Data (driver ACIA51) sin probar.
+- DragonR para NitrOS-9 (control remoto).
