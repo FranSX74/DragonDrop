@@ -1,0 +1,76 @@
+#!/bin/bash
+# DragonR test in XRoar: put/get of several sizes, exists, screen, type.
+#   test/remote-test.sh [dragondos|hdbdos]
+# Needs XRoar_Ferpect (the modem) and the Dragon ROMs.
+set -u
+cd "$(dirname "$0")/.."
+DOS=${1:-dragondos}
+XROAR=${XROAR:-$HOME/Work/XRoar_Ferpect/build/src/xroar}
+DD=${DRAGONDROP:-$PWD/pc/dist/dragondrop}
+run=$(mktemp -d /tmp/ddt.XXXX)
+export XDG_RUNTIME_DIR=$run
+fails=0
+ok()   { echo "OK    $*"; }
+fail() { echo "FALLO $*"; fails=$((fails + 1)); }
+
+dragon/build.sh > /dev/null || exit 99
+PORT=${PORT:-18190}
+cp build/DRAGONR.BIN build/dragonr.decb "$run/"
+tools/patchhost.py "$run/DRAGONR.BIN" 127.0.0.1:$((PORT + 2))
+tools/patchhost.py "$run/dragonr.decb" 127.0.0.1:$((PORT + 2))
+case $DOS in
+dragondos)
+    dgndos dskinit "$run/t.dsk"
+    dgndos copy "$run/DRAGONR.BIN" "$run/t.dsk,DRAGONR.BIN"
+    media=(-cart dragondos -load-fd0 "$run/t.dsk")
+    load='LOAD"DRAGONR.BIN"' ;;
+hdbdos)
+    tools/mkhdbdos.sh build > /dev/null
+    truncate -s 32M "$run/t.img"
+    media=(-cart-type ide -cart-rom build/hdbdos-ff50.rom -load-hd0 "$run/t.img"
+           -load "$run/dragonr.decb")
+    load='DSKINI0' ;;
+esac
+
+setsid "$DD" serve --port $PORT --bind 127.0.0.1 --no-ap --no-announce -v > "$run/server.log" 2>&1 &
+srv=$!
+xr=
+trap 'kill $xr $srv 2>/dev/null; wait 2>/dev/null' EXIT
+case $DOS in
+dragondos) typed=" \rCLEAR 200,&H73FF\r$load\rEXEC\r" ;;
+hdbdos)    typed=" \rCLEAR 200,&H73FF\rDSKINI0\rY\rEXEC &H7400\r" ;;
+esac
+setsid "$XROAR" -m dragon64 -ui null -ao null "${media[@]}" -type "$typed" > "$run/xroar.log" 2>&1 &
+xr=$!
+sleep 1
+for _ in $(seq 60); do
+    "$DD" remote info 2>/dev/null | grep -q '"connected":true' && break
+    sleep 0.5
+done
+"$DD" remote info | grep -q '"connected":true' && ok "conecta" || { fail "no conecta"; cat "$run/server.log"; exit 1; }
+
+"$DD" remote type 'CLS\n10 FOR I=1 TO 3:PRINT "LINEA";I*7:NEXT\nRUN\n' > /dev/null
+"$DD" remote screen > "$run/screen.txt"
+grep -q "LINEA 21" "$run/screen.txt" && ok "teclear y leer la pantalla" || { fail "pantalla"; cat "$run/screen.txt"; }
+
+for n in 0 1 255 256 257 771 5000 20000; do
+    head -c $n /dev/urandom > "$run/f$n.bin"
+    t0=$(date +%s.%N)
+    "$DD" remote put "$run/f$n.bin" "F$n.DAT" -o > /dev/null || fail "put $n"
+    t1=$(date +%s.%N)
+    "$DD" remote get "F$n.DAT" "$run/b$n.bin" > /dev/null || fail "get $n"
+    t2=$(date +%s.%N)
+    if cmp -s "$run/f$n.bin" "$run/b$n.bin"; then
+        ok "$n bytes (put $(awk "BEGIN{printf \"%.1f\", $t1-$t0}") s, get $(awk "BEGIN{printf \"%.1f\", $t2-$t1}") s)"
+    else
+        fail "$n bytes distintos"
+    fi
+done
+"$DD" remote put "$run/f1.bin" F1.DAT > /dev/null 2>&1 && fail "sobrescribe sin -o" || ok "no sobrescribe sin -o"
+"$DD" remote get NOESTA.DAT "$run/x" > /dev/null 2>&1 && fail "get de un archivo que no existe" || ok "get de un archivo que no existe"
+"$DD" remote screen > "$run/end.txt"
+"$DD" remote type 'PRINT 6*7\n' > /dev/null
+"$DD" remote screen | grep -q "^ 42" && ok "sigue respondiendo" || fail "no responde al final"
+echo "--- pantalla al final"; cat "$run/end.txt"
+[ $fails = 0 ] && echo "TODO BIEN" || echo "$fails FALLOS (registros en $run)"
+exit $fails
