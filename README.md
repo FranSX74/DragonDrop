@@ -22,6 +22,13 @@ En NitrOS-9 (y OS-9) hay dos órdenes, en `os9/`:
 
 Usan `/T1` (driver `sc6551` en `$FF04`, 9600 baudios). Sin `host:puerto` llaman a `127.0.0.1:8192`.
 
+En OS-9 Level 1 v1.2 de Dragon Data funcionan las tres órdenes, pero antes hay que poner la hora (el reloj no avanza sin `setime`, y sin reloj `F$Sleep` no vuelve) y cargar el driver de `/T1`:
+
+```
+setime 86/01/01 00:00:00
+load /d0/cmds/acia51
+```
+
 El 6551 guarda un solo byte. Si el Dragon lee el disquete mientras el PC manda datos, se pueden perder bytes: dragondrop lo evita porque el PC espera cada respuesta; en dragonr, una trama dañada se descarta y el PC repite la petición.
 
 ## Requisitos
@@ -41,6 +48,8 @@ En el PC:
 pc/build.sh
 pc/dist/dragondrop serve
 ```
+
+O instálalo para tu usuario (ejecutable en `~/.local/bin`, servicio de systemd y entrada DragonRemote en el menú): `./install.sh`, y luego `dragondrop on`.
 
 El servicio escucha en el puerto 8190 (web) y 8192 (DragonR). La dirección del PC va dentro de `DRAGONR.BIN`; por defecto es `127.0.0.1:8192`. Para cambiarla:
 
@@ -65,7 +74,7 @@ Velocidad medida en XRoar a 19200 baudios: con disquete DOSplus, unos 270 B/s al
 
 - Dragon: `dragon/build.sh` (necesita lwasm de LWTOOLS, `bin2cas.pl` y `dgndos`/`decb` de Toolshed). Deja en `build/` el binario DragonDOS (`DRAGONR.BIN`), el DECB, la cinta y el disco `dragon.dsk` con los cargadores.
 - HDB-DOS para XRoar: `tools/mkhdbdos.sh` (HDB-DOS 1.5 LBA para Dragon con la interfaz IDE en `$FF50`).
-- NitrOS-9: `os9/build.sh` (lwasm y las fuentes de NitrOS-9 en `NITROS9DIR`, por defecto `~/Work/nitros9`). Deja `build/dragondrop` y `build/dragonsend`; cópialos a `CMDS` con `os9 copy` y `os9 attr -e -pe`.
+- NitrOS-9: `os9/build.sh` (lwasm y las fuentes de NitrOS-9 en `NITROS9DIR`, por defecto `~/Work/nitros9`). Deja `build/dragondrop` y `build/dragonsend`; `os9/mkdisk.sh BASE.dsk` hace una copia de un disco OS-9 con las tres órdenes en `CMDS`.
 - PC: `pc/build.sh`.
 
 ## Protocolo
@@ -91,5 +100,4 @@ En NitrOS-9 a 9600 baudios: unos 400 B/s al escribir en el Dragon y 1 KB/s al le
 
 ## Pendiente
 
-- OS-9 de Dragon Data (driver ACIA51) sin probar.
 - dragonr en OS-9 Level 2: el lector de la tubería escribe en la memoria del padre, y eso solo vale en Level 1.

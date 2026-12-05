@@ -20,7 +20,7 @@ fail() { echo "FALLO $*"; fails=$((fails + 1)); }
 os9/build.sh > /dev/null || exit 99
 PORT=${PORT:-18190}
 H=127.0.0.1:${DIALPORT:-$((PORT + 2))}  # DIALPORT: through a proxy
-d=$run/t.dsk
+d=$run/t.${OS9DSK##*.}
 cp "$OS9DSK" "$d"
 for m in dragondrop dragonsend; do
     os9 copy -r build/$m "$d,CMDS/$m" && os9 attr -e -pe "$d,CMDS/$m" > /dev/null
@@ -29,7 +29,8 @@ python3 -c 'import sys; sys.stdout.buffer.write(bytes(range(256))*2)' > "$run/al
 head -c 3000 /dev/urandom > "$run/up.bin"
 os9 copy -r "$run/all.bin" "$d,ALL.BIN"
 os9 copy -r "$run/up.bin" "$d,UP.BIN"
-printf 'chd /d0\rdragonsend %s ALL.BIN UP.BIN\rdragondrop %s\r' "$H" "$H" > "$run/startup"
+# OS-9 v1.2 of Dragon Data: OS9PRE='setime 86/01/01 00:00:00\rload /d0/cmds/acia51\r'
+printf "${OS9PRE:-}"'chd /d0\rdragonsend %s ALL.BIN UP.BIN\rdragondrop %s\r' "$H" "$H" > "$run/startup"
 os9 del "$d,startup"; os9 copy -r "$run/startup" "$d,startup"
 
 setsid "$DD" serve --port $PORT --bind 127.0.0.1 --no-ap --no-announce -v > "$run/server.log" 2>&1 &

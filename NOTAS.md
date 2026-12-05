@@ -65,6 +65,11 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   6551 pierde bytes). Variables con `<` deben quedar bajo $100: lwasm no avisa si se pasan.
   test/os9r-test.sh: TODO BIEN tres veces.
 
+- (08:45) OS-9 L1 v1.2 de Dragon Data (NAS Recursos/software/dragon_os9/os9l1v12.zip, .vdk; os9 copy
+  funciona sobre .vdk): dragondrop, dragonsend y dragonr funcionan. Hace falta `setime ...` (sin él el
+  reloj no corre y F$Sleep no vuelve) y `load /d0/cmds/acia51` (si no, I$Open /T1 da 221).
+  test/os9-test.sh con OS9DSK=...vdk (TODO BIEN; put ~90 B/s, get ~1 KB/s) y OS9PRE='setime 86/01/01 00:00:00\rload /d0/cmds/acia51\r'.
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
@@ -72,4 +77,4 @@ Estado y siguiente paso. Se actualiza tras cada paso.
 ## Siguiente paso
 - Disco HDB-DOS con DRAGONR (decb) y cargadores LOADM.
 - F1 resto: install.sh. (Textos Dragon y README hechos; app de bandeja = DragonRemote, porque en Windows DragonDrop.exe chocaría con dragondrop.exe. El enlace github.com/FranSX74/DragonDROP del LEEME aún no existe.)
-- F4 resto: OS-9 v1.2 de Dragon Data (drvr51/ACIA51), sin probar. Q/BREAK en dragondrop probado a mano.
+- Q/BREAK en dragondrop probado a mano. os9/mkdisk.sh BASE.dsk copia las órdenes a un disco. install.sh escrito, sin ejecutar (instalaría en el sistema del usuario). El icono pc/icons sigue siendo el de MSXRemote.
