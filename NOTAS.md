@@ -49,11 +49,20 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   Pantalla y teclas sí van. Archivos: DOSplus 4.9B (el cartucho "dragondos" de XRoar) y HDB-DOS.
 - Todas las pruebas pasan tras estos cambios (dragondos, hdbdos, dropsend).
 
+- (08:10) F4 NitrOS-9: os9/ddrop.asm da dos módulos (os9/build.sh, SEND=0/1): `dragondrop [host:puerto]`
+  y `dragonsend [host:puerto] archivo...`. /T1 a 9600 (por defecto del descriptor), ATE0&C0&K0.
+  test/os9-test.sh (disco de la receta d64/floppy, startup con dragonsend + dragondrop): TODO BIEN,
+  put ~400 B/s, get ~1 KB/s. Opciones: SIZES, DIALPORT (proxy), GDBPORT, HOLD=archivo, DEBUG=1.
+- Trampas OS-9: I$Read puede devolver menos bytes de los pedidos (usar Y). F$Sleep 1 no es un tic:
+  plazos en segundos con F$Time. La ruta 1 tiene pausa de página propia: quitar PD.PAU en 0 y 1.
+  Escribir en la consola CoHR mientras llegan datos pierde bytes ($F4): imprimir siempre antes de
+  mandar la respuesta que deja hablar al PC. XRoar reescribe el .dsk al cerrarse: parar antes de copiar.
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
-- test/dropsend-test.sh (DragonDOS). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
+- test/dropsend-test.sh (DragonDOS). test/os9-test.sh (NitrOS-9). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
 ## Siguiente paso
 - Disco HDB-DOS con DRAGONR (decb) y cargadores LOADM.
 - F1 resto: install.sh. (Textos Dragon y README hechos; app de bandeja = DragonRemote, porque en Windows DragonDrop.exe chocaría con dragondrop.exe. El enlace github.com/FranSX74/DragonDROP del LEEME aún no existe.)
-- F4: NitrOS-9 (dragondrop/dragonsend sobre /T1 con el driver t1_sc6551dragon; DragonR como proceso).
+- F4 resto: probar BREAK/Q en dragondrop; OS-9 v1.2 de Dragon Data (drvr51/ACIA51); DragonR para OS-9 (shell remoto).
