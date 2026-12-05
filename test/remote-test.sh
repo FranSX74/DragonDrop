@@ -69,7 +69,7 @@ done
 "$DD" remote put "$run/f1.bin" F1.DAT > /dev/null 2>&1 && fail "sobrescribe sin -o" || ok "no sobrescribe sin -o"
 "$DD" remote get NOESTA.DAT "$run/x" > /dev/null 2>&1 && fail "get de un archivo que no existe" || ok "get de un archivo que no existe"
 "$DD" remote screen > "$run/end.txt"
-"$DD" remote type 'PRINT 6*7\n' > /dev/null
+"$DD" remote type 'PRINT 6*7\n' > /dev/null; sleep 1
 "$DD" remote screen | grep -q "^ 42" && ok "sigue respondiendo" || fail "no responde al final"
 echo "--- pantalla al final"; cat "$run/end.txt"
 [ $fails = 0 ] && echo "TODO BIEN" || echo "$fails FALLOS (registros en $run)"

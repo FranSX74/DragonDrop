@@ -39,6 +39,8 @@ CURPOS              equ       $88
 TIMER               equ       $0112
 RVEC4               equ       $016A       ; console input
 RVEC17              equ       $0191       ; error driver
+LINEIN              equ       $B5C6       ; read a line into LINBUF
+LINBUF              equ       $02DC
 CHROUT              equ       $A002       ; [CHROUT] = put A to DEVNUM
 CONIN               equ       $B50A       ; get A from DEVNUM (8 bits)
 POLCAT              equ       $A000       ; [POLCAT] = scan the keyboard
@@ -64,32 +66,34 @@ RXMAX               equ       260         ; biggest payload taken
 
                     org       CODEORG
 
-start               bra       install
+start               bra       install0
                     fcc       "DRGR"
-* Entry points for the BASIC lines DragonR types ($7406...)
-p_tab                    jmp       p_exists
-                    jmp       p_write
-                    jmp       p_done
-                    jmp       g_read
-                    jmp       g_done
+* Entry points ($7406...)
+p_tab               jmp       dropmain    ; EXEC &H7406: DragonDrop
+                    jmp       sendmain    ; EXEC &H7409: DragonSend
 * The PC address, patched by the PC tool. Ends with 0.
 host                fcc       "127.0.0.1:8192"
                     fill      0,48-14
 name                fcn       "DRAGON"
 
 ********************************************************************
-* Install: hook RVEC4, set up the ACIA
+* Install: hook RVEC4 and RVEC17, set up the ACIA. Carry set if
+* there is no room.
+install0            bsr       install
+                    rts
 install             ldd       <MEMSIZ
                     cmpd      #CODEORG
                     blo       inst1
                     leax      msg_clear-1,pcr
-                    jmp       STROUT
+                    jsr       STROUT
+                    orcc      #1
+                    rts
 inst1               lda       RVEC4
                     cmpa      #$7E
                     bne       inst2
                     ldd       RVEC4+1
                     cmpd      #hook
-                    beq       inst3       ; already in place
+                    beq       inst9       ; already in place
                     std       oldhook+1
 inst2               orcc      #$50
                     ldd       #hook
@@ -99,20 +103,26 @@ inst2               orcc      #$50
                     lda       RVEC17
                     cmpa      #$7E
                     bne       inst4
-                    ldd       RVEC17+1
-                    std       olderr+1
+                    ldx       RVEC17+1
+                    stx       olderr+1
+                    ldd       5,x         ; DragonDOS: CLR <$F6 there
+                    cmpd      #$0FF6
+                    bne       inst4
+                    inc       isddos
 inst4               ldd       #errhook
                     std       RVEC17+1
                     lda       #$7E
                     sta       RVEC17
                     andcc     #$AF
-inst3               bsr       acia_init
+                    bsr       acia_init
                     clr       online
                     ldd       TIMER
                     subd      #T_REDIAL
                     std       v_dial
                     leax      msg_hello-1,pcr
-                    jmp       STROUT
+                    jsr       STROUT
+inst9               andcc     #$FE
+                    rts
 
 * ACIA: 19200 baud, 8N1, DTR on, no ACIA interrupts
 acia_init           lda       #$1F
@@ -136,9 +146,6 @@ oldhook             jmp       $B64B       ; the previous hook (patched)
 hook1               leas      2,s         ; we finish console input here
                     clr       <CINFLG
                     pshs      b,x
-                    tst       rpend
-                    beq       hloop
-                    jsr       scr_restore
 hloop               jsr       BLINK
                     jsr       [POLCAT]
                     bne       hkey
@@ -485,68 +492,251 @@ va2                 cmpa      #$40
                     rts
 
 ********************************************************************
-* Files. DragonR types BASIC lines that open the file and EXEC back
-* into DragonR, so the DOS in use (DragonDOS, DOSPLUS, HDB-DOS) does
-* the work through BASIC's own device #1.
-FS_PROBE            equ       1           ; put: does it exist?
-FS_OPENW            equ       2           ; put: OPEN"O"
-FS_WRITE            equ       3           ; put: data
-FS_CLOSEW           equ       4           ; put: CLOSE
-FS_OPENR            equ       5           ; get: OPEN"I"
-FS_READ             equ       6           ; get: data
-FS_CLOSER           equ       7           ; get: CLOSE
+* Files. DragonR runs OPEN and CLOSE statements itself (crunched, through
+* BASIC's statement dispatcher), so the DOS in use (DragonDOS, DOSPLUS,
+* HDB-DOS) does the work through BASIC's device #1. BASIC errors inside
+* are caught by the error hook (see protect).
+T_OPEN              equ       $9B
+T_CLOSE             equ       $9C
+CHARAD              equ       $A6
+GETNCH              equ       $9F
+EXECST              equ       $84DC       ; execute the statement at CHARAD
+
+* Run the routine at X so that a BASIC error comes back here with
+* carry set (B = error code) instead of stopping BASIC. Carry clear
+* if the routine ends normally. Keeps nothing.
+protect             ldd       <CHARAD
+                    pshs      d
+                    lda       <DEVNUM
+                    pshs      a
+                    sts       pr_sp
+                    inc       pr_on
+                    jsr       ,x
+                    clr       pr_on
+                    puls      a
+                    sta       <DEVNUM
+                    puls      d
+                    std       <CHARAD
+                    andcc     #$FE
+                    rts
+* from errhook, S already back at pr_sp
+pr_err              clr       pr_on
+                    puls      a
+                    sta       <DEVNUM
+                    puls      d
+                    std       <CHARAD
+                    ldb       lasterr
+                    orcc      #1
+                    rts
+
+* Run the crunched statement in stbuf (protected). Carry set on error.
+runst               ldx       #rs1
+                    bra       protect
+rs1                 ldx       #stbuf-1
+                    stx       <CHARAD
+                    jsr       <GETNCH
+                    jmp       EXECST
+
+* Build a statement in stbuf:  OPEN"m",#1,"fname"   (A = mode)
+mkopen              ldx       #stbuf
+                    ldb       #T_OPEN
+                    stb       ,x+
+                    ldb       #'"
+                    stb       ,x+
+                    sta       ,x+
+                    ldd       #$222C      ; ",
+                    std       ,x++
+                    ldd       #$2331      ; #1
+                    std       ,x++
+                    ldd       #$2C22      ; ,"
+                    std       ,x++
+                    ldy       #fname
+mo1                 lda       ,y+
+                    beq       mo2
+                    sta       ,x+
+                    bra       mo1
+mo2                 lda       #'"
+                    sta       ,x+
+                    clr       ,x
+                    rts
+
+* CLOSE#1 (errors ignored)
+close1              ldx       #stbuf
+                    ldd       #T_CLOSE*256+'#
+                    std       ,x++
+                    ldd       #$3100      ; 1, end
+                    std       ,x
+                    bra       runst
+
+* Open fname for input (A='I') or output (A='O'). Carry set on error.
+open1               bsr       mkopen
+                    bra       runst
 
 * F flag name: write a file
 do_put              lda       #'f
-                    bsr       fbusy
-                    bne       fb_ret
-                    bsr       getname
-                    bcs       put_bad
-                    jsr       scr_save
+                    jsr       getname
+                    lbcs      st_err2
+                    jsr       msg_name    ; on the screen in DragonDrop
                     lda       rxbuf
                     cmpa      #'O
-                    beq       put_w
-                    lda       #FS_PROBE
-                    sta       fstate
-                    leax      l_probe,pcr
-                    jmp       inject
-put_w               lda       #FS_OPENW
-                    sta       fstate
-                    bra       inj_write
-put_bad             lda       #'f
+                    beq       put_open
+                    lda       #'I
+                    bsr       open1
+                    bcs       put_open    ; not there
+                    bsr       close1
+                    lda       #'f
+                    ldb       #1          ; it exists
+                    jsr       status
+                    ldx       #msg_exists
+                    jmp       msg
+put_open            lda       #'O
+                    bsr       open1
+                    lbcs      st_err2
+                    lda       #'f
+                    clrb
+                    jsr       status
+                    ldx       #pw_loop
+                    jsr       protect
+                    bcc       put_end
+* write error: tell the PC, close
+                    tst       online
+                    beq       put_cl
+                    lda       #'d
                     ldb       #2
-                    jmp       status
+                    jsr       status
+put_cl              bsr       close1
+                    ldx       #msg_err
+                    jmp       msg
+put_end             lda       xres
+                    beq       put_cl      ; PC lost
+                    bsr       close1
+                    lda       #'e
+                    ldb       #0
+                    bcc       put_e
+                    ldb       #2
+put_e               jsr       status
+                    ldx       #msg_ok
+                    jmp       msg
+
+* Take D frames until E (or C). xres = 1 if the PC is still there.
+pw_loop             clr       xres
+pw_next             ldd       #T_WAIT
+                    std       v_tmo
+                    ldd       TIMER
+                    std       v_rx
+                    jsr       rxbyte
+                    bcs       pw_ret
+                    sta       rxtype
+                    jsr       rxbyte
+                    bcs       pw_ret
+                    sta       fcount+1
+                    jsr       rxbyte
+                    bcs       pw_ret
+                    sta       fcount
+                    ldy       fcount
+                    lda       rxtype
+                    cmpa      #'D
+                    beq       pw_data
+                    cmpa      #'E
+                    beq       pw_end
+                    cmpa      #'C
+                    beq       pw_end
+* anything else: skip it
+pw_skip             cmpy      #0
+                    beq       pw_next
+                    ldd       TIMER
+                    std       v_rx
+                    jsr       rxbyte
+                    bcs       pw_ret
+                    leay      -1,y
+                    bra       pw_skip
+pw_data             cmpy      #0
+                    beq       pw_ack
+                    ldd       TIMER
+                    std       v_rx
+                    jsr       rxbyte
+                    bcs       pw_ret
+                    ldb       #1
+                    stb       <DEVNUM
+                    jsr       [CHROUT]
+                    clr       <DEVNUM
+                    leay      -1,y
+                    bra       pw_data
+pw_ack              lda       #'d
+                    clrb
+                    jsr       status
+                    jsr       msg_dot
+                    bra       pw_next
+pw_end              inc       xres
+pw_ret              rts
 
 * U name: read a file
 do_get              lda       #'u
-                    bsr       fbusy
-                    bne       fb_ret
-                    bsr       getname
-                    bcs       get_bad
-                    jsr       scr_save
-                    lda       #FS_OPENR
-                    sta       fstate
-                    leax      l_read,pcr
-                    jmp       inject
-get_bad             lda       #'u
+                    jsr       getname
+                    bcs       get_nf
+                    lda       #'I
+                    jsr       open1
+                    bcc       get_ok
+get_nf              lda       #'u
                     ldb       #1
                     jmp       status
+get_ok              lda       #'u
+                    ldx       #5
+                    jsr       sendhdr
+                    clra
+                    jsr       txbyte
+                    lda       #$FF
+                    jsr       txbyte
+                    jsr       txbyte
+                    jsr       txbyte
+                    jsr       txbyte
+                    ldx       #gr_loop
+                    jsr       protect
+* An error ends the loop: past the end of the file (DragonDOS, HDB-DOS)
+                    ldx       gr_ptr
+                    bsr       gr_send
+                    lda       #'Z
+                    clrb
+                    jsr       status
+                    jmp       close1
 
-inj_write           leax      l_write,pcr
-                    jmp       inject
+* Read bytes into rxbuf, a D frame each 256, until CINFLG or an error
+gr_loop             ldx       #rxbuf
+gr_byte             stx       gr_ptr
+                    clr       <CINFLG
+                    lda       #1
+                    sta       <DEVNUM
+                    jsr       CONIN
+                    clr       <DEVNUM
+                    ldx       gr_ptr
+                    tst       <CINFLG
+                    bne       gr_ret
+                    sta       ,x+
+                    cmpx      #rxbuf+256
+                    blo       gr_byte
+                    stx       gr_ptr
+                    bsr       gr_send
+                    bra       gr_loop
+gr_ret              rts
+* Send rxbuf up to X as a D frame
+gr_send             tfr       x,d
+                    subd      #rxbuf
+                    tfr       d,x
+                    lda       #'D
+                    pshs      x
+                    jsr       sendhdr
+                    puls      y
+                    ldx       #rxbuf
+gs1                 cmpy      #0
+                    beq       gs9
+                    lda       ,x+
+                    jsr       txbyte
+                    leay      -1,y
+                    bra       gs1
+gs9                 rts
 
-* Busy (keys still to type, or a file on the way): status 4, and
-* the PC tries later. Z clear if busy.
-fbusy               ldx       kq_head
-                    cmpx      kq_tail
-                    bne       fb_yes
-                    tst       fstate
-                    bne       fb_yes
-                    rts                   ; Z set
-fb_yes              ldb       #4
-                    bsr       status
-                    andcc     #$FB
-fb_ret              rts
+st_err2             ldb       #2
+                    jmp       status
 
 * Name from rxbuf+1 (frame F) or rxbuf (frame U) to fname.
 * Carry set if bad.
@@ -582,280 +772,182 @@ gn_bad              orcc      #1
                     rts
 
 * Send a one-byte status frame: type A, status B
-status              pshs      b
+status              tst       online
+                    beq       stt9
+                    pshs      b
                     ldx       #1
                     jsr       sendhdr
                     puls      a
                     jmp       txbyte
+stt9                rts
 
-* Queue the line at X: text, then fname where a 1 is, ends with 0
-inject              ldy       kq_tail
-inj1                lda       ,x+
-                    beq       inj9
-                    cmpa      #1
-                    bne       inj3
-                    ldu       #fname
-inj2                lda       ,u+
-                    beq       inj1
-                    sta       ,y+
-                    bra       inj2
-inj3                sta       ,y+
-                    bra       inj1
-inj9                sty       kq_tail
-                    rts
-
-l_probe             fcc       'OPEN"I",#1,"'
-                    fcb       1
-                    fcc       '":CLOSE#1:EXEC&H7406'
-                    fcb       13,0
-l_write             fcc       'OPEN"O",#1,"'
-                    fcb       1
-                    fcc       '":EXEC&H7409:CLOSE#1:EXEC&H740C'
-                    fcb       13,0
-l_read              fcc       'OPEN"I",#1,"'
-                    fcb       1
-                    fcc       '":EXEC&H740F:CLOSE#1:EXEC&H7412'
-                    fcb       13,0
-l_close             fcc       'CLOSE:EXEC&H7412'
-                    fcb       13,0
-
-* EXEC: the probe opened the file, so it exists
-p_exists            lda       fstate
-                    cmpa      #FS_PROBE
-                    bne       px9
-                    lda       #'f
-                    ldb       #1
-                    jsr       status
-fs_end              clr       fstate
-                    lda       #1
-                    sta       rpend
-px9                 rts
-
-* EXEC: the file is open for output. Take D frames until E.
-p_write             lda       fstate
-                    cmpa      #FS_OPENW
-                    bne       px9
-                    lda       #FS_WRITE
-                    sta       fstate
-                    lda       #'f
-                    clrb
-                    jsr       status
-pw_next             ldd       #T_WAIT
-                    std       v_tmo
-                    ldd       TIMER
-                    std       v_rx
-                    jsr       rxbyte
-                    bcs       pw_lost
-                    sta       rxtype
-                    jsr       rxbyte
-                    bcs       pw_lost
-                    sta       fcount+1
-                    jsr       rxbyte
-                    bcs       pw_lost
-                    sta       fcount
-                    ldy       fcount
-                    lda       rxtype
-                    cmpa      #'D
-                    beq       pw_data
-                    cmpa      #'E
-                    beq       pw_end
-                    cmpa      #'C
-                    beq       pw_end
-* anything else: skip it
-pw_skip             cmpy      #0
-                    beq       pw_next
-                    ldd       TIMER
-                    std       v_rx
-                    jsr       rxbyte
-                    bcs       pw_lost
-                    leay      -1,y
-                    bra       pw_skip
-pw_data             cmpy      #0
-                    beq       pw_ack
-                    ldd       TIMER
-                    std       v_rx
-                    jsr       rxbyte
-                    bcs       pw_lost
-                    ldb       #1
-                    stb       <DEVNUM
-                    jsr       [CHROUT]
-                    clr       <DEVNUM
-                    leay      -1,y
-                    bra       pw_data
-pw_ack              lda       #'d
-                    clrb
-                    jsr       status
-                    bra       pw_next
-pw_end              lda       #FS_CLOSEW
-                    sta       fstate
-                    rts
-* The PC is gone: close the file and forget it
-pw_lost             clr       fstate
-                    clr       online
-                    lda       #1
-                    sta       rpend
-                    rts
-
-* EXEC: closed after writing
-p_done              lda       fstate
-                    cmpa      #FS_CLOSEW
-                    lbne       px9
-                    lda       #'e
-                    clrb
-                    jsr       status
-                    jmp       fs_end
-
-* EXEC: the file is open for input. Send it in D frames, then Z.
-* The size is not known before: u says FFFFFFFF.
-g_read              lda       fstate
-                    cmpa      #FS_OPENR
-                    bne       gr_ret
-                    lda       #FS_READ
-                    sta       fstate
-                    lda       #'u
-                    ldx       #5
-                    jsr       sendhdr
-                    clra
-                    jsr       txbyte
-                    lda       #$FF
-                    jsr       txbyte
-                    jsr       txbyte
-                    jsr       txbyte
-                    jsr       txbyte
-gr_blk              ldx       #rxbuf
-gr_byte             stx       gr_ptr
-                    clr       <CINFLG
-                    lda       #1
-                    sta       <DEVNUM
-                    pshs      x
-                    jsr       CONIN
-                    puls      x
-                    clr       <DEVNUM
-                    tst       <CINFLG
-                    bne       gr_eof
-                    sta       ,x+
-                    cmpx      #rxbuf+256
-                    blo       gr_byte
-                    bsr       gr_send
-                    bra       gr_blk
-gr_eof              bsr       gr_send
-                    lda       #'Z
-                    clrb
-                    jsr       status
-                    lda       #FS_CLOSER
-                    sta       fstate
-gr_ret              rts
-* Send rxbuf up to X as a D frame
-gr_send             tfr       x,d
-                    subd      #rxbuf
-                    tfr       d,x
-                    lda       #'D
-                    pshs      x
-                    jsr       sendhdr
-                    puls      y
-                    ldx       #rxbuf
-gs1                 cmpy      #0
-                    beq       gs9
-                    lda       ,x+
-                    jsr       txbyte
-                    leay      -1,y
-                    bra       gs1
-gs9                 rts
-
-* EXEC: closed after reading
-g_done              lda       fstate
-                    cmpa      #FS_CLOSER
-                    bne       gr_ret
-                    jmp       fs_end
-
-* BASIC error while a file is on the way
-errhook             pshs      a,b,x,y,u
+* BASIC error. Inside protect: back to protect's caller with carry set.
+errhook             tst       pr_on
+                    beq       olderr
                     stb       lasterr
-                    lda       fstate
-                    beq       eh_out
-                    cmpa      #FS_PROBE
-                    bne       eh2
-* not there: go on to write it
-                    lda       #FS_OPENW
-                    sta       fstate
-                    jsr       inj_write
-                    bra       eh_out
-eh2                 ldb       #2
-                    cmpa      #FS_OPENW
-                    bne       eh3
-                    lda       #'f
-                    bra       eh_st
-eh3                 cmpa      #FS_WRITE
-                    bne       eh4
-                    lda       #'d
-                    bra       eh_cl
-eh4                 cmpa      #FS_CLOSEW
-                    bne       eh5
-                    lda       #'e
-                    bra       eh_st
-eh5                 cmpa      #FS_OPENR
-                    bne       eh6
-                    lda       #'u
+                    clr       <DEVNUM
+                    tst       isddos      ; DragonDOS keeps a flag of its own
+                    beq       eh1
+                    clr       <$F6
+eh1                 lds       pr_sp
+                    jmp       pr_err
+olderr              jmp       $B64B       ; the previous hook (patched)
+
+********************************************************************
+* Screen messages, only in DragonDrop and DragonSend (xmode)
+msg                 tst       xmode
+                    beq       msg9
+                    leax      -1,x
+                    jmp       STROUT
+msg9                rts
+msg_name            tst       xmode
+                    beq       msg9
+                    ldx       #fname-1
+                    jsr       STROUT
+                    lda       #' '
+                    jmp       [CHROUT]
+msg_dot             tst       xmode
+                    beq       msg9
+                    lda       #'.
+                    jmp       [CHROUT]
+msg_exists          fcc       " EXISTS"
+                    fcb       13,0
+msg_err             fcc       " ERROR"
+                    fcb       13,0
+msg_ok              fcc       " OK"
+                    fcb       13,0
+
+********************************************************************
+* DragonDrop: EXEC &H7406. Wait for files from the PC; BREAK ends.
+dropmain            jsr       install
+                    bcs       xm_ret
+                    lda       #1
+                    sta       xmode
+                    ldx       #msg_drop
+                    jsr       msg
+dm1                 jsr       [POLCAT]
+                    cmpa      #3
+                    beq       xm_end
+                    jsr       netpoll
+                    bra       dm1
+xm_end              clr       xmode
+xm_ret              rts
+msg_drop            fcc       "DRAGONDROP: WAITING FOR FILES"
+                    fcb       13
+                    fcc       "(BREAK TO STOP)"
+                    fcb       13,0
+
+* DragonSend: EXEC &H7409. Ask for a file name, send it to the PC.
+sendmain            jsr       install
+                    bcs       xm_ret
+                    lda       #1
+                    sta       xmode
+sm_ask              ldx       #msg_file
+                    jsr       msg
+                    jsr       LINEIN      ; X = LINBUF-1, carry = BREAK
+                    bcs       xm_end
+                    ldd       #$5546      ; frame "U" layout for getname
+                    sta       rxtype
+                    ldx       #rxbuf
+                    ldu       #LINBUF
+sm1                 lda       ,u+
+                    sta       ,x+
+                    bne       sm1
+                    jsr       getname
+                    bcs       xm_end      ; empty line: stop
+* wait for the line to the PC
+sm_wait             tst       online
+                    bne       sm_go
+                    jsr       [POLCAT]
+                    cmpa      #3
+                    beq       xm_end
+                    jsr       netpoll
+                    bra       sm_wait
+sm_go               jsr       msg_name
+                    lda       #'I
+                    jsr       open1
+                    bcc       sm_open
+                    ldx       #msg_nf
+                    jsr       msg
+                    bra       sm_ask
+* W name: the PC answers w with a status byte
+sm_open             ldx       #fname
                     ldb       #1
-                    bra       eh_st
-eh6                 cmpa      #FS_READ
-                    bne       eh_st0
-                    ldx       gr_ptr      ; past the end: send what is left
-                    tst       online
-                    beq       eh_cl2
+sm2                 tst       ,x+
+                    beq       sm3
+                    incb
+                    bra       sm2
+sm3                 clra
+                    tfr       d,x
+                    lda       #'W
+                    jsr       sendhdr
+                    ldx       #fname
+sm4                 lda       ,x+
+                    jsr       txbyte
+                    tsta
+                    bne       sm4
+                    jsr       waitw
+                    bcs       sm_fail
+                    ldx       #gr_loop
+                    jsr       protect
+                    ldx       gr_ptr
                     jsr       gr_send
                     lda       #'Z
                     clrb
-                    bra       eh_cl
-eh_cl               tst       online
-                    beq       eh_cl2
                     jsr       status
-* close #1 and tidy up the screen
-eh_cl2              lda       #FS_CLOSER
-                    sta       fstate
-                    leax      l_close,pcr
-                    jsr       inject
-                    bra       eh_out
-eh_st0              clra                  ; FS_CLOSER: nothing to say
-eh_st               tsta
-                    beq       eh_end
-                    tst       online
-                    beq       eh_end
-                    jsr       status
-eh_end              clr       fstate
-                    lda       #1
-                    sta       rpend
-eh_out              puls      a,b,x,y,u
-olderr              jmp       $B64B       ; the previous hook (patched)
+                    jsr       close1
+                    jsr       waitw
+                    bcs       sm_fail2
+                    ldx       #msg_ok
+                    jsr       msg
+                    jmp       sm_ask
+sm_fail             jsr       close1
+sm_fail2            ldx       #msg_err
+                    jsr       msg
+                    jmp       sm_ask
 
-* Keep the screen while DragonR types its lines
-scr_save            ldx       #SCREEN
-                    ldy       #scrbuf
-ss1                 ldd       ,x++
-                    std       ,y++
-                    cmpx      #SCREEN+512
-                    blo       ss1
-                    ldd       <CURPOS
-                    std       scrpos
-                    clr       rpend
+* Wait for a w frame (other frames are handled). Carry set if it says
+* no, or after T_WAIT.
+waitw               ldd       TIMER
+                    std       v_w
+ww1                 lda       ACIAS
+                    bita      #$08
+                    beq       ww2
+                    jsr       rxframe
+                    lda       rxtype
+                    cmpa      #'w
+                    bne       ww2
+                    tst       rxbuf
+                    beq       ww_ok
+                    orcc      #1
                     rts
-scr_restore         ldx       #scrbuf
-                    ldy       #SCREEN
-sr1                 ldd       ,x++
-                    std       ,y++
-                    cmpy      #SCREEN+512
-                    blo       sr1
-                    ldd       scrpos
-                    std       <CURPOS
-                    clr       rpend
+ww_ok               andcc     #$FE
                     rts
+ww2                 tst       online
+                    beq       ww_no
+                    ldd       TIMER
+                    subd      v_w
+                    cmpd      #T_WAIT
+                    blo       ww1
+ww_no               orcc      #1
+                    rts
+
+msg_file            fcc       "SEND FILE (EMPTY ENDS)"
+                    fcb       0
+msg_nf              fcc       " NOT FOUND"
+                    fcb       13,0
 
 ********************************************************************
 * Variables
 KQMAX               equ       256
 online              fcb       0
 dlpos               fcb       0
-rpend               fcb       0
+pr_on               fcb       0
+pr_sp               fdb       0
+xmode               fcb       0
+xres                fcb       0
+isddos              fcb       0
+v_w                 fdb       0
 fstate              fcb       0
 v_tmo               fdb       T_FRAME
 fcount              fdb       0
@@ -871,16 +963,15 @@ kq_tail             fdb       kqueue
 endcode
 kqueue              equ       endcode
 rxbuf               equ       kqueue+KQMAX
-scrbuf              equ       rxbuf+RXMAX
-scrpos              equ       scrbuf+512
-fname               equ       scrpos+2
-ramend              equ       fname+13
+fname               equ       rxbuf+RXMAX
+stbuf               equ       fname+13
+ramend              equ       stbuf+24
 
                     ifgt      ramend-$8000
                     error     "DragonR does not fit under $8000"
                     endc
                     ifne      p_tab-CODEORG-6
-                    error     "the EXEC addresses in the typed lines are wrong"
+                    error     "the EXEC addresses have moved"
                     endc
 
                     end       start
