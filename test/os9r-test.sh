@@ -15,18 +15,22 @@ fail() { echo "FALLO $*"; fails=$((fails + 1)); }
 
 os9/build.sh > /dev/null || exit 99
 PORT=${PORT:-16807}
-d=$run/t.dsk
+d=$run/t.${OS9DSK##*.}
 cp "$OS9DSK" "$d"
 os9 copy -r build/dragonr "$d,CMDS/dragonr" && os9 attr -e -pe "$d,CMDS/dragonr" > /dev/null
-printf 'chd /d0\rdragonr 127.0.0.1:%s\r' $((PORT + 2)) > "$run/startup"
+case $OS9DSK in   # .img: the IDE hard disk of tools/mkcommon.sh
+*.img) dev=/dd; media=(-cart-type ide -cart-rom "${HDBROM:-build/hdbdos-ff50-o65536.rom}" -load-hd0 "$d"); boot=' DOS\r' ;;
+*)     dev=/d0; media=(-cart dragondos -load-fd0 "$d"); boot=' BOOT\r' ;;
+esac
+printf 'chd '$dev'\rdragonr 127.0.0.1:%s\r' $((PORT + 2)) > "$run/startup"
 os9 del "$d,startup"; os9 copy -r "$run/startup" "$d,startup"
 
 setsid "$DD" serve --port $PORT --bind 127.0.0.1 --no-ap --no-announce -v > "$run/server.log" 2>&1 &
 srv=$!
 xr=
 trap 'kill $xr $srv 2>/dev/null; wait 2>/dev/null' EXIT
-setsid "$XROAR" -m dragon64 -ui ${XUI:-null} -ao null -cart dragondos -load-fd0 "$d" \
-    -type ' BOOT\r' > "$run/xroar.log" 2>&1 &
+setsid "$XROAR" -m dragon64 -ui ${XUI:-null} -ao null "${media[@]}" \
+    -type "$boot" > "$run/xroar.log" 2>&1 &
 xr=$!
 for _ in $(seq 120); do
     "$DD" remote info 2>/dev/null | grep -q '"connected":true' && break

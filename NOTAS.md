@@ -80,6 +80,17 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   Puertos nuevos para no chocar con MSXDrop (8090-8092): el Dragon llama al 6809, web en 6807,
   anuncio UDP en 6808. Pruebas en 16807/16809.
 
+- (2026-12-05) Imagen común de 64 MB (tools/mkcommon.sh → build/dragon-common.img y
+  build/hdbdos-ff50-o65536.rom): NitrOS-9 en los sectores IDE 0-65535 (32 MB, receta
+  recipes/d64/ide de ~/Work/nitros9, rama d64-ide) y 104 unidades HDB-DOS desde el 65536
+  (ROM con HDBHI/HDBLO = 65536). Unidad 0 = hdbdos.dsk con el núcleo de NitrOS-9 en la pista
+  34 (gránulos 66 y 67 marcados en la FAT). En HDB-DOS, DOS arranca NitrOS-9 (/DD en el IDE).
+  DTerm51 en HDB-DOS (RUN"DTERM", quita DragonR antes) y dterm en NitrOS-9.
+  Arreglo en XRoar_Ferpect (af2d9e22): IDENTIFY dejaba DRDY a 0 y llide se colgaba; además
+  llide con IDENTDRQ (espera DRQ), así la imagen arranca también en XRoar sin el arreglo.
+  Pruebas: remote-test.sh common; OS9DSK=build/dragon-common.img os9-test.sh y os9r-test.sh.
+  En disco duro, OS-9 es mucho más rápido: put de 5000 B en 6,7 s (disquete: 60 s).
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=16807 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.

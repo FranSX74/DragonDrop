@@ -4,6 +4,8 @@
 #   test/os9-test.sh
 # Needs XRoar_Ferpect (the modem), the NitrOS-9 Dragon 64 disk
 # (OS9DSK, default the d64 floppy recipe of ~/Work/nitros9) and toolshed.
+# OS9DSK=build/dragon-common.img: the IDE hard disk of tools/mkcommon.sh,
+# booted with DOS from HDB-DOS (HDBROM, default build/hdbdos-ff50-o65536.rom).
 set -u
 cd "$(dirname "$0")/.."
 XROAR=${XROAR:-$HOME/Work/XRoar_Ferpect/build/src/xroar}
@@ -30,7 +32,11 @@ head -c 3000 /dev/urandom > "$run/up.bin"
 os9 copy -r "$run/all.bin" "$d,ALL.BIN"
 os9 copy -r "$run/up.bin" "$d,UP.BIN"
 # OS-9 v1.2 of Dragon Data: OS9PRE='setime 86/01/01 00:00:00\rload /d0/cmds/acia51\r'
-printf "${OS9PRE:-}"'chd /d0\rdragonsend %s ALL.BIN UP.BIN\rdragondrop %s\r' "$H" "$H" > "$run/startup"
+case $OS9DSK in
+*.img) dev=/dd; media=(-cart-type ide -cart-rom "${HDBROM:-build/hdbdos-ff50-o65536.rom}" -load-hd0 "$d"); boot=' DOS\r' ;;
+*)     dev=/d0; media=(-cart dragondos -load-fd0 "$d"); boot=' BOOT\r' ;;
+esac
+printf "${OS9PRE:-}"'chd '$dev'\rdragonsend %s ALL.BIN UP.BIN\rdragondrop %s\r' "$H" "$H" > "$run/startup"
 os9 del "$d,startup"; os9 copy -r "$run/startup" "$d,startup"
 
 setsid "$DD" serve --port $PORT --bind 127.0.0.1 --no-ap --no-announce -v > "$run/server.log" 2>&1 &
@@ -38,8 +44,8 @@ srv=$!
 xr=
 trap 'kill $xr $srv 2>/dev/null; wait 2>/dev/null' EXIT
 gdb=(); [ -n "${GDBPORT:-}" ] && gdb=(-gdb -gdb-ip 127.0.0.1 -gdb-port $GDBPORT -gdb-pseudo-regs)
-setsid "$XROAR" -m dragon64 -ui ${XUI:-null} -ao null "${gdb[@]}" -cart dragondos -load-fd0 "$d" \
-    -type ' BOOT\r' > "$run/xroar.log" 2>&1 &
+setsid "$XROAR" -m dragon64 -ui ${XUI:-null} -ao null "${gdb[@]}" "${media[@]}" \
+    -type "$boot" > "$run/xroar.log" 2>&1 &
 xr=$!
 sleep 1
 for _ in $(seq 240); do [ -f "$run/inbox/UP.BIN" ] && break; sleep 0.5; done
