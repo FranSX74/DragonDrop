@@ -16,7 +16,7 @@ ok()   { echo "OK    $*"; }
 fail() { echo "FALLO $*"; fails=$((fails + 1)); }
 
 dragon/build.sh > /dev/null || exit 99
-PORT=${PORT:-18190}
+PORT=${PORT:-16807}
 cp build/DRAGONR.BIN "$run/"; cp build/dragonr.decb "$run/drdecb.bin"
 tools/patchhost.py "$run/DRAGONR.BIN" 127.0.0.1:$((PORT + 2))
 tools/patchhost.py "$run/drdecb.bin" 127.0.0.1:$((PORT + 2))

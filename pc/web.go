@@ -17,8 +17,8 @@ import (
 //go:embed web/index.html
 var webPage []byte
 
-// isLocal: the web page and its API are only for this PC (port 8090 is open
-// to the LAN for the Dragon). The Host check stops DNS rebinding.
+// isLocal: the web page and its API are only for this PC (the service listens on the LAN
+// for the Dragon). The Host check stops DNS rebinding.
 func isLocal(r *http.Request) bool {
 	ip := clientIP(r)
 	if !strings.HasPrefix(ip, "127.") && ip != "::1" && ip != "::ffff:127.0.0.1" {

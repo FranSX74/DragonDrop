@@ -18,7 +18,7 @@ ok()   { echo "OK    $*"; }
 fail() { echo "FALLO $*"; fails=$((fails + 1)); }
 
 os9/build.sh > /dev/null || exit 99
-PORT=${PORT:-18190}
+PORT=${PORT:-16807}
 H=127.0.0.1:${DIALPORT:-$((PORT + 2))}  # DIALPORT: through a proxy
 d=$run/t.${OS9DSK##*.}
 cp "$OS9DSK" "$d"

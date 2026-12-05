@@ -6,7 +6,7 @@ set -u
 cd "$(dirname "$0")/.."
 XROAR=${XROAR:-$HOME/Work/XRoar_Ferpect/build/src/xroar}
 DD=${DRAGONDROP:-$PWD/pc/dist/dragondrop}
-PORT=${PORT:-18190}
+PORT=${PORT:-16807}
 run=$(mktemp -d /tmp/ddt.XXXX)
 export XDG_RUNTIME_DIR=$run XDG_CONFIG_HOME=$run/cfg
 mkdir -p "$run/cfg/dragondrop" "$run/inbox"

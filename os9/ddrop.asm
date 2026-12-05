@@ -99,7 +99,7 @@ name                fcs       /dragondrop/
                     fcb       edition
 
 * The PC address when the command line does not give one
-defhost             fcc       "127.0.0.1:8192"
+defhost             fcc       "127.0.0.1:6809"
                     fcb       C$CR
 
 defdev              fcc       "/T1"

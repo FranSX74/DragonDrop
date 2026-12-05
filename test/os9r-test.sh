@@ -14,7 +14,7 @@ ok()   { echo "OK    $*"; }
 fail() { echo "FALLO $*"; fails=$((fails + 1)); }
 
 os9/build.sh > /dev/null || exit 99
-PORT=${PORT:-18190}
+PORT=${PORT:-16807}
 d=$run/t.dsk
 cp "$OS9DSK" "$d"
 os9 copy -r build/dragonr "$d,CMDS/dragonr" && os9 attr -e -pe "$d,CMDS/dragonr" > /dev/null

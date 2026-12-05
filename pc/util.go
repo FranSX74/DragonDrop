@@ -17,8 +17,8 @@ import (
 
 const (
 	Version      = "0.1.0"
-	DefaultPort  = 8190
-	AnnouncePort = 8091
+	DefaultPort  = 6807 // web page; the Dragon dials DefaultPort+2 = 6809
+	AnnouncePort = 6808
 	MaxFile      = 32 * 1024 * 1024
 	MaxChunk     = 8192
 	SeenTimeout  = 20.0

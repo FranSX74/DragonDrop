@@ -74,15 +74,20 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   dragon/hdb/) y build/hdbdos.img (32 MB; HDB-DOS guarda cada sector de 256 B en la primera mitad de
   un sector IDE de 512). Probado en XRoar: DIR, RUN"DRAGONR", put/get de 3000 bytes.
 
+- (2026-12-05) Icono: el dragón de Dragon Data (plugin/dragondrop/dragon.png, máscara blanca).
+  pc/icons/make.sh: bandeja blanca (espera), roja (Dragon conectado), roja con punto (envío), gris (apagado).
+  Plugin de Omarchy en plugin/dragondrop (copia del de MSXDrop): gris apagado, blanco encendido.
+  Puertos nuevos para no chocar con MSXDrop (8090-8092): el Dragon llama al 6809, web en 6807,
+  anuncio UDP en 6808. Pruebas en 16807/16809.
+
 ## Cómo probar
-- test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
+- test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=16807 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
 - test/dropsend-test.sh (DragonDOS). test/os9-test.sh (NitrOS-9). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
 ## Siguiente paso
 Plan F0-F4 hecho y probado. Queda, para decidir con el usuario:
 - Probar en el Dragon real con el módem ESP32 (dirección del PC: tools/patchhost.py en BASIC;
   argumento host:puerto en OS-9).
-- Icono propio (pc/icons es el de MSXRemote); install.sh escrito, sin ejecutar.
 - Publicar el repositorio (el LEEME apunta a github.com/FranSX74/DragonDROP, que no existe).
 - DragonDOS 1.x/SuperDOS: archivos no admitidos (OPEN #n no escribe en disco).
 - dragonr en OS-9 Level 2: el lector escribe en la memoria del padre; no vale.

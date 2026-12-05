@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "dragondrop",
+  "name": "DragonDROP",
+  "version": "0.1.0",
+  "author": "FranSX74",
+  "license": "MIT",
+  "description": "Files and keyboard for a Dragon 64 over a modem (DragonR, DragonDrop and DragonSend on the Dragon).",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "DragonDROP",
+    "description": "Send files to a Dragon. Left click opens the panel, right click starts or stops the server, middle click picks files.",
+    "category": "Files",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

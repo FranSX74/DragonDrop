@@ -71,7 +71,7 @@ p_tab               jmp       dropmain    ; EXEC &H7406: DragonDrop
                     jmp       sendmain    ; EXEC &H7409: DragonSend
                     jmp       rs_back     ; $740C: see runst
 * The PC address, patched by the PC tool. Ends with 0.
-host                fcc       "127.0.0.1:8192"
+host                fcc       "127.0.0.1:6809"
                     fill      0,48-14
 name                fcn       "DRAGON"
 

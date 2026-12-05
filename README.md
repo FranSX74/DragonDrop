@@ -20,7 +20,7 @@ En NitrOS-9 (y OS-9) hay dos órdenes, en `os9/`:
 | `dragonsend [host:puerto] archivo...` | Llama al PC, manda los archivos a la bandeja y cuelga. |
 | `dragonr [host:puerto]` | Como dragondrop, y además abre un shell que el PC maneja: `remote type` escribe en él y `remote screen` muestra su salida en una pantalla virtual de 32x16. |
 
-Usan `/T1` (driver `sc6551` en `$FF04`, 9600 baudios). Sin `host:puerto` llaman a `127.0.0.1:8192`.
+Usan `/T1` (driver `sc6551` en `$FF04`, 9600 baudios). Sin `host:puerto` llaman a `127.0.0.1:6809`.
 
 En OS-9 Level 1 v1.2 de Dragon Data funcionan las tres órdenes, pero antes hay que poner la hora (el reloj no avanza sin `setime`, y sin reloj `F$Sleep` no vuelve) y cargar el driver de `/T1`:
 
@@ -49,12 +49,14 @@ pc/build.sh
 pc/dist/dragondrop serve
 ```
 
-O instálalo para tu usuario (ejecutable en `~/.local/bin`, servicio de systemd y entrada DragonRemote en el menú): `./install.sh`, y luego `dragondrop on`.
+O instálalo para tu usuario con `./install.sh`, y luego `dragondrop on`. Instala el ejecutable en `~/.local/bin` y el servicio de systemd. En Omarchy pone además el plugin `dragondrop` en la barra; en otros escritorios, la entrada DragonRemote en el menú.
 
-El servicio escucha en el puerto 8190 (web) y 8192 (DragonR). La dirección del PC va dentro de `DRAGONR.BIN`; por defecto es `127.0.0.1:8192`. Para cambiarla:
+El dragón de la barra de Omarchy sale en gris con el servicio apagado y en blanco con el servicio encendido. Clic izquierdo abre el panel, clic derecho enciende o apaga el servicio y clic central elige archivos para mandar. En la bandeja (DragonRemote en Windows, macOS, KDE o XFCE), el dragón sale blanco mientras espera al Dragon y rojo con el Dragon conectado.
+
+El servicio escucha en el puerto 6809 (el Dragon llama a este) y en el 6807 (página web). La dirección del PC va dentro de `DRAGONR.BIN`; por defecto es `127.0.0.1:6809`. Para cambiarla:
 
 ```bash
-tools/patchhost.py build/DRAGONR.BIN 192.168.1.10:8192
+tools/patchhost.py build/DRAGONR.BIN 192.168.1.10:6809
 ```
 
 En el Dragon: `RUN"DRAGONR"`. DragonR marca el número y, si se corta, vuelve a llamar cada 10 segundos. Después, desde el PC:
@@ -66,7 +68,7 @@ pc/dist/dragondrop remote put ARCHIVO.BAS
 pc/dist/dragondrop remote get ARCHIVO.BAS
 ```
 
-O desde la página web, `http://localhost:8190`. Lo que manda DragonSend llega a `~/Downloads/Dragon` (se cambia con `dragondrop inbox`).
+O desde la página web, `http://localhost:6807`. Lo que manda DragonSend llega a `~/Downloads/Dragon` (se cambia con `dragondrop inbox`).
 
 Velocidad medida en XRoar a 19200 baudios: con disquete DOSplus, unos 270 B/s al escribir y 570 B/s al leer; con HDB-DOS, 1,7 KB/s y 3 KB/s.
 
@@ -86,7 +88,7 @@ Tramas de tipo (1 byte), longitud (2 bytes LE) y datos, sobre TCP. DragonR siemp
 
 ## Pruebas
 
-Con XRoar_Ferpect (módem en el puerto 8192):
+Con XRoar_Ferpect (módem que llama al puerto 6809):
 
 ```bash
 test/remote-test.sh dragondos

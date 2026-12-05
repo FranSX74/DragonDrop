@@ -294,7 +294,7 @@ func trayUpdate(st *State, m trayMenu) {
 		set("title", title, traySetTitle)
 		hint := tt("hintNoIP")
 		if len(s.Addresses) > 0 {
-			hint = tt("hint", s.Addresses[0].IP)
+			hint = tt("hint", fmt.Sprintf("%s:%d", s.Addresses[0].IP, s.Port+2))
 		}
 		set("hint", hint, m.hint.SetTitle)
 		show(m.paste, "paste", s.Remote.Connected)
