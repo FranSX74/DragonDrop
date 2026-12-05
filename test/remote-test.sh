@@ -40,11 +40,11 @@ case $DOS in
 dragondos) typed=" \rCLEAR 200,&H73FF\r$load\rEXEC\r" ;;
 hdbdos)    typed=" \rCLEAR 200,&H73FF\rDSKINI0\rY\rEXEC &H7400\r" ;;
 esac
-setsid "$XROAR" -m dragon64 -ui null -ao null "${media[@]}" -type "$typed" > "$run/xroar.log" 2>&1 &
+setsid "$XROAR" -m dragon64 -ui ${XUI:-null} -ao null "${media[@]}" -type "$typed" > "$run/xroar.log" 2>&1 &
 xr=$!
 sleep 1
 for _ in $(seq 60); do
-    "$DD" remote info 2>/dev/null | grep -q '"connected":true' && break
+    "$DD" remote info 2>/dev/null | grep -q '"agent":"DRAGON"' && break
     sleep 0.5
 done
 "$DD" remote info | grep -q '"connected":true' && ok "conecta" || { fail "no conecta"; cat "$run/server.log"; exit 1; }
@@ -70,7 +70,7 @@ done
 "$DD" remote get NOESTA.DAT "$run/x" > /dev/null 2>&1 && fail "get de un archivo que no existe" || ok "get de un archivo que no existe"
 "$DD" remote screen > "$run/end.txt"
 "$DD" remote type 'PRINT 6*7\n' > /dev/null; sleep 1
-"$DD" remote screen | grep -q "^ 42" && ok "sigue respondiendo" || fail "no responde al final"
+"$DD" remote screen > "$run/last.txt"; grep -q "^ 42" "$run/last.txt" && ok "sigue respondiendo" || { fail "no responde al final"; tail -5 "$run/last.txt"; }
 echo "--- pantalla al final"; cat "$run/end.txt"
 [ $fails = 0 ] && echo "TODO BIEN" || echo "$fails FALLOS (registros en $run)"
 exit $fails

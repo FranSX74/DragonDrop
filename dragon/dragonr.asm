@@ -151,7 +151,8 @@ hloop               jsr       BLINK
                     bne       hkey
                     jsr       netpoll
                     bra       hloop
-hkey                jmp       CINEND
+hkey                clr       <CINFLG     ; a file read may have set it
+                    jmp       CINEND
 
 * Next key typed by the PC: A, or Z set if none. Sends k when the
 * queue empties.
@@ -220,7 +221,9 @@ netpoll             tst       online
                     ldd       TIMER
                     std       v_dial
                     jmp       dial
-np_on               lda       ACIAS
+np_on               tst       pb_full
+                    lbne      rxframe
+                    lda       ACIAS
                     bita      #$20        ; /DCD high: carrier lost
                     bne       np_lost
                     bita      #$08
@@ -276,8 +279,21 @@ dl_eol              lda       dlpos
                     beq       dl_wait     ; empty line
                     cmpa      #4
                     lbne      dl_fail
-                    ldd       #5          ; the LF after CONNECT
-                    jsr       drain
+* Skip the LF after CONNECT, but keep a frame byte that may follow
+                    clr       pb_full
+                    ldd       TIMER
+                    std       v_rx
+                    ldd       #5
+                    std       v_tmo
+dl_lf               jsr       rxbyte
+                    bcs       dl_on
+                    cmpa      #10
+                    beq       dl_lf
+                    cmpa      #13
+                    beq       dl_lf
+                    sta       pb_byte
+                    inc       pb_full
+dl_on
                     lda       #1
                     sta       online
                     ldx       #kqueue
@@ -322,13 +338,19 @@ dr2                 ldd       TIMER
 
 * Receive one byte into A, waiting up to T_FRAME from v_rx.
 * Carry set on time out.
-rxbyte              lda       ACIAS
+rxbyte              tst       pb_full
+                    beq       rxbyte0
+                    clr       pb_full
+                    lda       pb_byte
+                    andcc     #$FE
+                    rts
+rxbyte0             lda       ACIAS
                     bita      #$08
                     bne       rxb1
                     ldd       TIMER
                     subd      v_rx
                     cmpd      v_tmo
-                    blo       rxbyte
+                    blo       rxbyte0
                     orcc      #1
                     rts
 rxb1                lda       ACIAD
@@ -360,7 +382,7 @@ hl2                 pshs      b
                     bsr       sendhdr
                     puls      b
                     ldx       #name
-                    bra       txstr
+                    jmp       txstr
 
 ********************************************************************
 * A frame is coming: read it all, then act on it
@@ -380,7 +402,7 @@ rxframe             ldd       #T_FRAME
                     ldx       #rxbuf
                     ldy       rxlen
                     beq       rf_do
-rf_loop             bsr       rxbyte
+rf_loop             jsr       rxbyte
                     bcs       rf_drop
                     cmpx      #rxbuf+RXMAX
                     bhs       rf_skip     ; too long: keep only RXMAX
@@ -708,7 +730,7 @@ gr_byte             stx       gr_ptr
                     clr       <DEVNUM
                     ldx       gr_ptr
                     tst       <CINFLG
-                    bne       gr_ret
+                    bne       gr_eof
                     sta       ,x+
                     cmpx      #rxbuf+256
                     blo       gr_byte
@@ -716,6 +738,8 @@ gr_byte             stx       gr_ptr
                     bsr       gr_send
                     bra       gr_loop
 gr_ret              rts
+gr_eof              clr       <CINFLG     ; Disk BASIC: end of file
+                    rts
 * Send rxbuf up to X as a D frame
 gr_send             tfr       x,d
                     subd      #rxbuf
@@ -941,9 +965,12 @@ sm_fail2            ldx       #msg_err
 * no, or after T_WAIT.
 waitw               ldd       TIMER
                     std       v_w
-ww1                 lda       ACIAS
+ww1                 tst       pb_full
+                    bne       ww1f
+                    lda       ACIAS
                     bita      #$08
                     beq       ww2
+ww1f
                     jsr       rxframe
                     lda       rxtype
                     cmpa      #'w
@@ -982,6 +1009,8 @@ v_w                 fdb       0
 fstate              fcb       0
 v_tmo               fdb       T_FRAME
 fcount              fdb       0
+pb_full             fcb       0
+pb_byte             fcb       0
 gr_ptr              fdb       0
 lasterr             fcb       0
 rxtype              fcb       0

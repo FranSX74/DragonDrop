@@ -27,22 +27,23 @@ Estado y siguiente paso. Se actualiza tras cada paso.
 - Ojo: XRoar escribe su disco al cerrarse: probar siempre con una copia (el script ya lo hace).
 - Ojo: `-load` necesita extensión .bin para cargar un binario DECB.
 
+- (07:00) DragonR reescrito: ya no teclea líneas. Ejecuta OPEN/CLOSE él mismo (sentencia tokenizada en
+  stbuf, CHARAD, JSR GETNCH, JSR $84DC) dentro de `protect`, que captura los errores de BASIC por el
+  gancho RVEC17 ($0191; DragonDOS: además CLR <$F6) y vuelve con carry. OPEN=$9B, CLOSE=$9C.
+- DragonDrop = EXEC &H7406 (espera archivos de la cola del PC, BREAK sale, muestra NOMBRE .... OK).
+  DragonSend = EXEC &H7409 (pide nombre; trama W nombre → w, D..., Z → w; el servidor los guarda en
+  la bandeja, por defecto ~/Downloads/Dragon). El mismo DRAGONR.BIN hace las tres cosas.
+- Fin de archivo: DragonDOS da error (lo captura protect); Disk BASIC/HDB-DOS pone CINFLG=$FF y hay
+  que limpiarlo, o BASIC tira la siguiente tecla.
+- Tras CONNECT se tira solo CR/LF; otro byte se guarda (pb_byte) por si el PC ya mandó una trama.
+- test/remote-test.sh dragondos|hdbdos y test/dropsend-test.sh: TODO BIEN.
+- Trampa: pkill -f con un patrón de la propia orden mata el bash; usar pgrep -x y /proc/PID/cmdline.
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
-## Diseño de archivos (F2b, siguiente)
-DragonR inyecta líneas de BASIC en su cola de teclas y usa el DOS a través de BASIC, así vale igual
-para DragonDOS, DOSPLUS y HDB-DOS:
-- put: (sin -o) `OPEN"I",#1,"N":CLOSE#1:EXEC P_EXISTS` → si llega al EXEC existe (f=1); si da error
-  (gancho RVEC17 $0191) no existe → `OPEN"O",#1,"N":EXEC P_WRITE:CLOSE#1:EXEC P_DONE`.
-  P_WRITE responde f=0, recibe D y escribe cada byte con DEVNUM=1 y CHROUT (RVEC3), responde d; E vuelve.
-- get: `OPEN"I",#1,"N":EXEC G_READ:CLOSE#1:EXEC G_DONE`; lee con DEVNUM=1 por $B50A hasta CINFLG≠0.
-  El tamaño no se sabe antes: u con tamaño FFFFFFFF (el servidor propio lo aceptará).
-- Guardar y reponer la pantalla (512 B) alrededor de la línea inyectada.
-- Tabla de saltos tras "DRGR" en $7806.. para los EXEC.
-
+- test/dropsend-test.sh (DragonDOS). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
 ## Siguiente paso
-- F3: DRAGDROP.BAS y DRAGSEND.BAS: programas BASIC que usan DragonR como biblioteca (nuevas entradas
-  EXEC): esperar archivo del PC (nombre en memoria para PEEK), recibir en #1, enviar #1 al PC (trama W
-  nueva en el servidor → bandeja de entrada).
-- F1 resto: textos "MSX" → "Dragon", web/bandeja, install.sh, README.
+- Envoltorios BASIC en los discos (DRAGDROP.BAS / DRAGSEND.BAS) y disco HDB-DOS con DRAGONR (decb).
+- F1 resto: textos "MSX" → "Dragon" en servidor/web/bandeja, install.sh, README.md del repo.
+- F4: NitrOS-9 (dragondrop/dragonsend sobre /T1 con el driver t1_sc6551dragon; DragonR como proceso).

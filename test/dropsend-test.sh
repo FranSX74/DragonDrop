@@ -24,7 +24,7 @@ dgndos copy "$run/DRAGONR.BIN" "$run/t.dsk,DRAGONR.BIN" > /dev/null
 setsid "$DD" serve --port $PORT --bind 127.0.0.1 --no-ap --no-announce -v > "$run/server.log" 2>&1 &
 srv=$!
 typed=$' \rCLEAR 200,&H73FF\rLOAD"DRAGONR.BIN"\rEXEC&H7409\rDRAGONR.BIN\r\r\r\rEXEC&H7406\r'
-setsid "$XROAR" -m dragon64 -ui null -ao null -cart dragondos -load-fd0 "$run/t.dsk" -type "$typed" > "$run/xroar.log" 2>&1 &
+setsid "$XROAR" -m dragon64 -ui ${XUI:-null} -ao null -cart dragondos -load-fd0 "$run/t.dsk" -type "$typed" > "$run/xroar.log" 2>&1 &
 xr=$!
 trap 'kill $xr $srv 2>/dev/null; wait 2>/dev/null' EXIT
 
