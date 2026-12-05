@@ -79,5 +79,10 @@ Estado y siguiente paso. Se actualiza tras cada paso.
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
 - test/dropsend-test.sh (DragonDOS). test/os9-test.sh (NitrOS-9). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
 ## Siguiente paso
-- F1 resto: install.sh. (Textos Dragon y README hechos; app de bandeja = DragonRemote, porque en Windows DragonDrop.exe chocaría con dragondrop.exe. El enlace github.com/FranSX74/DragonDROP del LEEME aún no existe.)
-- Q/BREAK en dragondrop probado a mano. os9/mkdisk.sh BASE.dsk copia las órdenes a un disco. install.sh escrito, sin ejecutar (instalaría en el sistema del usuario). El icono pc/icons sigue siendo el de MSXRemote.
+Plan F0-F4 hecho y probado. Queda, para decidir con el usuario:
+- Probar en el Dragon real con el módem ESP32 (dirección del PC: tools/patchhost.py en BASIC;
+  argumento host:puerto en OS-9).
+- Icono propio (pc/icons es el de MSXRemote); install.sh escrito, sin ejecutar.
+- Publicar el repositorio (el LEEME apunta a github.com/FranSX74/DragonDROP, que no existe).
+- DragonDOS 1.x/SuperDOS: archivos no admitidos (OPEN #n no escribe en disco).
+- dragonr en OS-9 Level 2: el lector escribe en la memoria del padre; no vale.
