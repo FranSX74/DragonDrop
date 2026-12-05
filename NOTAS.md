@@ -18,11 +18,18 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   dragon64 + DragonDOS contra msxdrop 0.4 sin cambios (serve --port 8190 → remoto 8192):
   conecta (ATE0&C1&K0, ATDT 127.0.0.1:8192), remote screen y remote type funcionan (FOR/PRINT/RUN).
 
-## Cómo probar
-- Servidor: XDG_RUNTIME_DIR=<dir corto> ~/Work/msxdrop/pc/dist/msxdrop serve --port 8190 --bind 127.0.0.1 --no-ap --no-announce -v
-- XRoar (MCP): dragon64, -cart dragondos -load-fd0 build/dragon.dsk; esperar 4 s; teclear con mode basic:
-  CLEAR 200,&H77FF / LOAD"DRAGONR.BIN" / EXEC  (la 1.ª tecla tras arrancar se pierde: repetir)
+- (06:15) F1 mínimo: pc/ = copia del servicio Go de MSXRemote renombrada a dragondrop (puerto 8190,
+  remoto 8192, trozos de 256 B, get acepta tamaño FFFFFFFF). Textos aún dicen "MSX": pendiente.
+- (06:15) F2b: DragonR 0.1 con put/get (CODEORG $7400, CLEAR 200,&H73FF). test/remote-test.sh pasa
+  entero con DragonDOS (disquete; put ~270 B/s, get ~570 B/s) y con HDB-DOS en disco duro
+  (put ~1,6 KB/s, get ~2,7 KB/s). DragonDOS da error al leer tras el final: el gancho de error lo
+  toma como fin de archivo. Tras CONNECT hay que tirar el LF o se descuadra la primera trama.
+- Ojo: XRoar escribe su disco al cerrarse: probar siempre con una copia (el script ya lo hace).
+- Ojo: `-load` necesita extensión .bin para cargar un binario DECB.
 
+## Cómo probar
+- test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
+- tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
 ## Diseño de archivos (F2b, siguiente)
 DragonR inyecta líneas de BASIC en su cola de teclas y usa el DOS a través de BASIC, así vale igual
 para DragonDOS, DOSPLUS y HDB-DOS:
@@ -35,4 +42,7 @@ para DragonDOS, DOSPLUS y HDB-DOS:
 - Tabla de saltos tras "DRGR" en $7806.. para los EXEC.
 
 ## Siguiente paso
-- F2b: archivos en DragonR según el diseño de arriba.
+- F3: DRAGDROP.BAS y DRAGSEND.BAS: programas BASIC que usan DragonR como biblioteca (nuevas entradas
+  EXEC): esperar archivo del PC (nombre en memoria para PEEK), recibir en #1, enviar #1 al PC (trama W
+  nueva en el servidor → bandeja de entrada).
+- F1 resto: textos "MSX" → "Dragon", web/bandeja, install.sh, README.

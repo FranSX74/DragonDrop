@@ -15,9 +15,9 @@ fail() { echo "FALLO $*"; fails=$((fails + 1)); }
 
 dragon/build.sh > /dev/null || exit 99
 PORT=${PORT:-18190}
-cp build/DRAGONR.BIN build/dragonr.decb "$run/"
+cp build/DRAGONR.BIN "$run/"; cp build/dragonr.decb "$run/drdecb.bin"
 tools/patchhost.py "$run/DRAGONR.BIN" 127.0.0.1:$((PORT + 2))
-tools/patchhost.py "$run/dragonr.decb" 127.0.0.1:$((PORT + 2))
+tools/patchhost.py "$run/drdecb.bin" 127.0.0.1:$((PORT + 2))
 case $DOS in
 dragondos)
     dgndos dskinit "$run/t.dsk"
@@ -28,7 +28,7 @@ hdbdos)
     tools/mkhdbdos.sh build > /dev/null
     truncate -s 32M "$run/t.img"
     media=(-cart-type ide -cart-rom build/hdbdos-ff50.rom -load-hd0 "$run/t.img"
-           -load "$run/dragonr.decb")
+           -load "$run/drdecb.bin")
     load='DSKINI0' ;;
 esac
 
