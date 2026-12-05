@@ -72,7 +72,7 @@ Velocidad medida en XRoar a 19200 baudios: con disquete DOSplus, unos 270 B/s al
 
 ## Compilar
 
-- Dragon: `dragon/build.sh` (necesita lwasm de LWTOOLS, `bin2cas.pl` y `dgndos`/`decb` de Toolshed). Deja en `build/` el binario DragonDOS (`DRAGONR.BIN`), el DECB, la cinta y el disco `dragon.dsk` con los cargadores.
+- Dragon: `dragon/build.sh` (necesita lwasm de LWTOOLS, `bin2cas.pl` y `dgndos`/`decb` de Toolshed). Deja en `build/` el binario DragonDOS (`DRAGONR.BIN`), el DECB, la cinta, el disco DragonDOS `dragon.dsk` con los cargadores, y para HDB-DOS el disco `hdbdos.dsk` y la imagen de disco duro `hdbdos.img` (unidad 0, con los mismos cargadores en BASIC ASCII).
 - HDB-DOS para XRoar: `tools/mkhdbdos.sh` (HDB-DOS 1.5 LBA para Dragon con la interfaz IDE en `$FF50`).
 - NitrOS-9: `os9/build.sh` (lwasm y las fuentes de NitrOS-9 en `NITROS9DIR`, por defecto `~/Work/nitros9`). Deja `build/dragondrop` y `build/dragonsend`; `os9/mkdisk.sh BASE.dsk` hace una copia de un disco OS-9 con las tres órdenes en `CMDS`.
 - PC: `pc/build.sh`.

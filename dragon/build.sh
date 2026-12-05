@@ -5,6 +5,8 @@
 #   dragon.dsk   DragonDOS disk with the programs and the BASIC loaders
 #                (dragon/*.BAS, tokenized: saved from a Dragon with DOSplus)
 #   dragonr.cas  cassette
+#   hdbdos.dsk   RS-DOS disk for HDB-DOS with DRAGONR.BIN and ASCII loaders
+#   hdbdos.img   the same, as a 32 MB IDE image (drive 0)
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build
@@ -27,3 +29,18 @@ rm -f build/dragon.dsk
 dgndos dskinit build/dragon.dsk
 for f in build/*.BIN dragon/*.BAS; do dgndos copy "$f" build/dragon.dsk,$(basename "$f") > /dev/null; done
 ls -la build
+# HDB-DOS (RS-DOS format): binary and ASCII BASIC loaders. As a hard disk
+# image it is drive 0 (pad it: truncate -s 32M).
+rm -f build/hdbdos.dsk
+decb dskini build/hdbdos.dsk
+decb copy -2 -b build/dragonr.decb build/hdbdos.dsk,DRAGONR.BIN
+for f in dragon/hdb/*.BAS; do decb copy -0 -a -l "$f" build/hdbdos.dsk,$(basename "$f"); done
+decb dir build/hdbdos.dsk
+# hdbdos.img: the same disk as an IDE hard disk image for HDB-DOS, which
+# keeps each 256-byte sector in the first half of a 512-byte sector.
+python3 - build/hdbdos.dsk build/hdbdos.img <<'PY'
+import sys
+d = open(sys.argv[1], "rb").read()
+out = b"".join(d[i:i + 256] + bytes(256) for i in range(0, len(d), 256))
+open(sys.argv[2], "wb").write(out.ljust(32 << 20, b"\0"))
+PY

@@ -70,11 +70,14 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   reloj no corre y F$Sleep no vuelve) y `load /d0/cmds/acia51` (si no, I$Open /T1 da 221).
   test/os9-test.sh con OS9DSK=...vdk (TODO BIEN; put ~90 B/s, get ~1 KB/s) y OS9PRE='setime 86/01/01 00:00:00\rload /d0/cmds/acia51\r'.
 
+- (08:57) HDB-DOS: dragon/build.sh hace build/hdbdos.dsk (decb: DRAGONR.BIN + cargadores ASCII de
+  dragon/hdb/) y build/hdbdos.img (32 MB; HDB-DOS guarda cada sector de 256 B en la primera mitad de
+  un sector IDE de 512). Probado en XRoar: DIR, RUN"DRAGONR", put/get de 3000 bytes.
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
 - test/dropsend-test.sh (DragonDOS). test/os9-test.sh (NitrOS-9). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
 ## Siguiente paso
-- Disco HDB-DOS con DRAGONR (decb) y cargadores LOADM.
 - F1 resto: install.sh. (Textos Dragon y README hechos; app de bandeja = DragonRemote, porque en Windows DragonDrop.exe chocaría con dragondrop.exe. El enlace github.com/FranSX74/DragonDROP del LEEME aún no existe.)
 - Q/BREAK en dragondrop probado a mano. os9/mkdisk.sh BASE.dsk copia las órdenes a un disco. install.sh escrito, sin ejecutar (instalaría en el sistema del usuario). El icono pc/icons sigue siendo el de MSXRemote.
