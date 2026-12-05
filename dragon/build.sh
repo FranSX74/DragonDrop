@@ -2,7 +2,8 @@
 # Build the Dragon programs into build/:
 #   DRAGONR.BIN  DragonDOS binary        dragonr.dgn.bin
 #   dragonr.decb RS-DOS (HDB-DOS) binary
-#   dragon.dsk   DragonDOS disk with the programs
+#   dragon.dsk   DragonDOS disk with the programs and the BASIC loaders
+#                (dragon/*.BAS, tokenized: saved from a Dragon with DOSplus)
 #   dragonr.cas  cassette
 set -e
 cd "$(dirname "$0")/.."
@@ -24,5 +25,5 @@ PY
 done
 rm -f build/dragon.dsk
 dgndos dskinit build/dragon.dsk
-for f in build/*.BIN; do dgndos copy "$f" build/dragon.dsk,$(basename "$f"); done
+for f in build/*.BIN dragon/*.BAS; do dgndos copy "$f" build/dragon.dsk,$(basename "$f") > /dev/null; done
 ls -la build

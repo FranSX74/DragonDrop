@@ -7,7 +7,7 @@ d = bytearray(open(path, "rb").read())
 i = d.find(b"DRGR")
 if i < 0:
     sys.exit("no DRGR mark in " + path)
-at = i + 4 + 2 * 3          # after the two entry jumps
+at = i + 4 + 3 * 3          # after the three entry jumps
 if len(host) > 47:
     sys.exit("address too long")
 d[at:at + 48] = host + bytes(48 - len(host))

@@ -1,6 +1,8 @@
 #!/bin/bash
 # DragonR test in XRoar: put/get of several sizes, exists, screen, type.
-#   test/remote-test.sh [dragondos|hdbdos]
+#   test/remote-test.sh [dragondos|ddos10|hdbdos]
+# dragondos = the XRoar "dragondos" cartridge (DOSplus 4.9B here),
+# ddos10 = Dragon Data DragonDOS 1.0 (DDOSROM= another ROM)
 # Needs XRoar_Ferpect (the modem) and the Dragon ROMs.
 set -u
 cd "$(dirname "$0")/.."
@@ -19,10 +21,12 @@ cp build/DRAGONR.BIN "$run/"; cp build/dragonr.decb "$run/drdecb.bin"
 tools/patchhost.py "$run/DRAGONR.BIN" 127.0.0.1:$((PORT + 2))
 tools/patchhost.py "$run/drdecb.bin" 127.0.0.1:$((PORT + 2))
 case $DOS in
-dragondos)
+dragondos|ddos10)
+    rom=(-cart dragondos)
+    [ $DOS = ddos10 ] && rom=(-cart-type dragondos -cart-rom ${DDOSROM:-ddos10})
     dgndos dskinit "$run/t.dsk"
     dgndos copy "$run/DRAGONR.BIN" "$run/t.dsk,DRAGONR.BIN"
-    media=(-cart dragondos -load-fd0 "$run/t.dsk")
+    media=("${rom[@]}" -load-fd0 "$run/t.dsk")
     load='LOAD"DRAGONR.BIN"' ;;
 hdbdos)
     tools/mkhdbdos.sh build > /dev/null
@@ -37,7 +41,7 @@ srv=$!
 xr=
 trap 'kill $xr $srv 2>/dev/null; wait 2>/dev/null' EXIT
 case $DOS in
-dragondos) typed=" \rCLEAR 200,&H73FF\r$load\rEXEC\r" ;;
+dragondos|ddos10) typed=" \rCLEAR 200,&H73FF\r$load\rEXEC\r" ;;
 hdbdos)    typed=" \rCLEAR 200,&H73FF\rDSKINI0\rY\rEXEC &H7400\r" ;;
 esac
 setsid "$XROAR" -m dragon64 -ui ${XUI:-null} -ao null "${media[@]}" -type "$typed" > "$run/xroar.log" 2>&1 &

@@ -39,11 +39,21 @@ Estado y siguiente paso. Se actualiza tras cada paso.
 - test/remote-test.sh dragondos|hdbdos y test/dropsend-test.sh: TODO BIEN.
 - Trampa: pkill -f con un patrón de la propia orden mata el bash; usar pgrep -x y /proc/PID/cmdline.
 
+- (08:40) Cargadores tokenizados en el disco: RUN"DRAGONR" (instala y NEW), RUN"DRAGDROP", RUN"DRAGSEND".
+  Hacen CLEAR 200,&H73FF y cargan DRAGONR.BIN si no está ya en memoria.
+- OPEN/CLOSE: ahora rs1 salta directo al manejador de la tabla ($0123) y la sentencia acaba en
+  ":EXEC&H740C" (rs_back), que vuelve a protect. Gancho de error en RVEC16 ($018E). El gancho de
+  teclado pone pr_on=0 por si un DOS no vuelve nunca.
+- Familia DragonDOS "real" (DragonDOS 1.0/1.2, SuperDOS E6): NO admitida para archivos en v0.1.
+  DragonDOS 1.0 da ?DN con OPEN"O",#1 incluso a mano; SuperDOS no da error pero no crea el archivo.
+  Pantalla y teclas sí van. Archivos: DOSplus 4.9B (el cartucho "dragondos" de XRoar) y HDB-DOS.
+- Todas las pruebas pasan tras estos cambios (dragondos, hdbdos, dropsend).
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
 - test/dropsend-test.sh (DragonDOS). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
 ## Siguiente paso
-- Envoltorios BASIC en los discos (DRAGDROP.BAS / DRAGSEND.BAS) y disco HDB-DOS con DRAGONR (decb).
+- Disco HDB-DOS con DRAGONR (decb) y cargadores LOADM.
 - F1 resto: textos "MSX" → "Dragon" en servidor/web/bandeja, install.sh, README.md del repo.
 - F4: NitrOS-9 (dragondrop/dragonsend sobre /T1 con el driver t1_sc6551dragon; DragonR como proceso).

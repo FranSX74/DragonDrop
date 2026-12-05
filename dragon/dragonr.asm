@@ -38,7 +38,7 @@ MEMSIZ              equ       $27
 CURPOS              equ       $88
 TIMER               equ       $0112
 RVEC4               equ       $016A       ; console input
-RVEC17              equ       $0191       ; error driver
+RVEC17              equ       $018E       ; error driver, first hook (RVEC16)
 CHROUT              equ       $A002       ; [CHROUT] = put A to DEVNUM
 CONIN               equ       $B50A       ; get A from DEVNUM (8 bits)
 POLCAT              equ       $A000       ; [POLCAT] = scan the keyboard
@@ -69,6 +69,7 @@ start               bra       install0
 * Entry points ($7406...)
 p_tab               jmp       dropmain    ; EXEC &H7406: DragonDrop
                     jmp       sendmain    ; EXEC &H7409: DragonSend
+                    jmp       rs_back     ; $740C: see runst
 * The PC address, patched by the PC tool. Ends with 0.
 host                fcc       "127.0.0.1:8192"
                     fill      0,48-14
@@ -143,6 +144,7 @@ hook                tst       <DEVNUM
 oldhook             jmp       $B64B       ; the previous hook (patched)
 hook1               leas      2,s         ; we finish console input here
                     clr       <CINFLG
+                    clr       pr_on       ; a DOS that never came back
                     pshs      b,x
 hloop               jsr       BLINK
                     jsr       [POLCAT]
@@ -518,9 +520,10 @@ va2                 cmpa      #$40
 * are caught by the error hook (see protect).
 T_OPEN              equ       $9B
 T_CLOSE             equ       $9C
+T_EXEC              equ       $A4
 CHARAD              equ       $A6
 GETNCH              equ       $9F
-EXECST              equ       $84DC       ; execute the statement at CHARAD
+STMTAB              equ       $0123       ; -> statement address table
 
 * Run the routine at X so that a BASIC error comes back here with
 * carry set (B = error code) instead of stopping BASIC. Carry clear
@@ -532,7 +535,7 @@ protect             ldd       <CHARAD
                     sts       pr_sp
                     inc       pr_on
                     jsr       ,x
-                    clr       pr_on
+pr_ok               clr       pr_on
                     puls      a
                     sta       <DEVNUM
                     puls      d
@@ -550,12 +553,35 @@ pr_err              clr       pr_on
                     rts
 
 * Run the crunched statement in stbuf (protected). Carry set on error.
-runst               ldx       #rs1
+* Some DOSes (SuperDOS) end a statement by jumping back into BASIC's
+* interpreter instead of RTS: so the statement is followed by
+* ":EXEC&H740C", which brings BASIC back to rs_back.
+runst               ldx       #stbuf
+rs0                 tst       ,x+
+                    bne       rs0
+                    leax      -1,x
+                    ldy       #rs_tail
+rs2                 lda       ,y+
+                    sta       ,x+
+                    bne       rs2
+                    ldx       #rs1
                     bra       protect
+rs_back             lds       pr_sp
+                    bra       pr_ok
+rs_tail             fcb       ':,T_EXEC
+                    fcc       "&H740C"
+                    fcb       0
+* Like $84DC, without the RVEC9 hook (SuperDOS does not come back
+* from it): token handler from the table at [$0123], then RTS to us.
 rs1                 ldx       #stbuf-1
                     stx       <CHARAD
+                    jsr       <GETNCH     ; A = the token
+                    asla
+                    tfr       a,b
+                    ldx       STMTAB
+                    abx
                     jsr       <GETNCH
-                    jmp       EXECST
+                    jmp       [,x]
 
 * Build a statement in stbuf:  OPEN"m",#1,"fname"   (A = mode)
 mkopen              ldx       #stbuf
@@ -757,7 +783,8 @@ gs1                 cmpy      #0
                     bra       gs1
 gs9                 rts
 
-st_err2             ldb       #2
+st_err2             lda       #'f
+                    ldb       #2
                     jmp       status
 
 * Name from rxbuf+1 (frame F) or rxbuf (frame U) to fname.
@@ -1025,10 +1052,12 @@ kqueue              equ       endcode
 rxbuf               equ       kqueue+KQMAX
 fname               equ       rxbuf+RXMAX
 stbuf               equ       fname+13
-ramend              equ       stbuf+24
+ramend              equ       stbuf+32
 
                     ifgt      ramend-$8000
                     error     "DragonR does not fit under $8000"
+                    endc
+                    ifne      rs_back-rs_back       ; (rs_back is at CODEORG+12 via p_tab)
                     endc
                     ifne      p_tab-CODEORG-6
                     error     "the EXEC addresses have moved"
