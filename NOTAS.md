@@ -58,6 +58,13 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   Escribir en la consola CoHR mientras llegan datos pierde bytes ($F4): imprimir siempre antes de
   mandar la respuesta que deja hablar al PC. XRoar reescribe el .dsk al cerrarse: parar antes de copiar.
 
+- (08:30) dragonr para NitrOS-9 (REMOTE=1 del mismo fuente): shell con dos tuberías; PIPEMAN no tiene
+  SS.Ready, así que un segundo proceso (dragonr "*hhhh") lee la tubería y llena un anillo en los datos
+  del padre (solo Level 1). Pantalla virtual 32x16; línea editada en el Dragon y mandada con CR.
+  Tramas con tipo o longitud imposibles: vaciar la entrada y seguir (el disquete bloquea IRQ y el
+  6551 pierde bytes). Variables con `<` deben quedar bajo $100: lwasm no avisa si se pasan.
+  test/os9r-test.sh: TODO BIEN tres veces.
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=18190 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
@@ -65,4 +72,4 @@ Estado y siguiente paso. Se actualiza tras cada paso.
 ## Siguiente paso
 - Disco HDB-DOS con DRAGONR (decb) y cargadores LOADM.
 - F1 resto: install.sh. (Textos Dragon y README hechos; app de bandeja = DragonRemote, porque en Windows DragonDrop.exe chocaría con dragondrop.exe. El enlace github.com/FranSX74/DragonDROP del LEEME aún no existe.)
-- F4 resto: probar BREAK/Q en dragondrop; OS-9 v1.2 de Dragon Data (drvr51/ACIA51); DragonR para OS-9 (shell remoto).
+- F4 resto: OS-9 v1.2 de Dragon Data (drvr51/ACIA51), sin probar. Q/BREAK en dragondrop probado a mano.

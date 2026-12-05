@@ -30,6 +30,7 @@ rev                 set       $00
 edition             set       1
 
 BUFSZ               equ       256       data frame size
+LINESZ              equ       80        line typed from the PC
 T_WAIT              equ       20        seconds to wait for a frame
 T_BEAT              equ       2         seconds between hello frames
 T_LOST              equ       15        seconds of silence = call lost
@@ -59,6 +60,15 @@ argp                rmb       2
 hostp               rmb       2
 key                 rmb       1
 status              rmb       1
+pin                 rmb       1         pipe to the shell (its input)
+pout                rmb       1         pipe from the shell (its output)
+shpid               rmb       1
+rdpid               rmb       1         reader process
+rp                  rmb       2         reader: address of the parent ring
+sv0                 rmb       3         our standard paths while forking
+cx                  rmb       1         cursor on the virtual screen
+cy                  rmb       1
+llen                rmb       1
 hdr                 rmb       3
 opt0                rmb       32
 opt1                rmb       32
@@ -67,13 +77,24 @@ work                rmb       32
 line                rmb       40
 fname               rmb       32
 buf                 rmb       BUFSZ+4
+                  IFNE    REMOTE
+ringh               rmb       1         ring of shell output: head (reader)
+ringt               rmb       1         tail (us)
+ring                rmb       256       (the reader needs these three here)
+lbuf                rmb       LINESZ
+scr                 rmb       32*16     virtual screen
+                  ENDC
                     rmb       256       stack
 size                equ       .
 
                   IFNE    SEND
 name                fcs       /dragonsend/
                   ELSE
+                  IFNE    REMOTE
+name                fcs       /dragonr/
+                  ELSE
 name                fcs       /dragondrop/
+                  ENDC
                   ENDC
                     fcb       edition
 
@@ -120,7 +141,11 @@ m_sp                fcc       " "
 m_usage             fcc       "Usage: dragonsend [host:port] file..."
                     fcb       C$CR,0
                   ELSE
+                  IFNE    REMOTE
+m_wait              fcc       "DragonR: the PC has a shell (BREAK to stop)"
+                  ELSE
 m_wait              fcc       "DragonDrop: waiting for files (BREAK to stop)"
+                  ENDC
                     fcb       C$CR,0
                   ENDC
 scrtxt              fcc       "DRAGONDROP ON OS-9"
@@ -140,6 +165,11 @@ clrv                sta       ,y+
                     leax      icpt,pcr
                     os9       F$Icpt
                     puls      x
+                  IFNE    REMOTE
+                    lda       ,x
+                    cmpa      #'*
+                    lbeq      reader
+                  ENDC
                     leay      defhost,pcr
                     sty       <hostp
 * A first word with ':' is the PC address
@@ -235,6 +265,10 @@ sn9                 lbsr      hangup
 * DragonDrop: wait for frames, call again when the call is lost
                     leax      m_wait,pcr
                     lbsr      puts
+                  IFNE    REMOTE
+                    lbsr      startsh
+                    lbcs      exit
+                  ENDC
 mainlp              tst       <online
                     bne       ml1
                     lbsr      dial
@@ -243,6 +277,9 @@ mainlp              tst       <online
                     lbsr      settmo
 ml0                 lbsr      chkkey
                     lbcs      quit
+                  IFNE    REMOTE
+                    lbsr      shpoll
+                  ENDC
                     ldx       #1
                     os9       F$Sleep
                     lbsr      expired
@@ -259,6 +296,9 @@ ml1                 lbsr      ready
                     lbra      mainlp
 ml2                 lbsr      chkkey
                     lbcs      quit
+                  IFNE    REMOTE
+                    lbsr      shpoll
+                  ENDC
                     ldx       #1
                     os9       F$Sleep
                     leax      quiet,u
@@ -302,6 +342,21 @@ ck1                 coma
                     rts
 
 quit                lbsr      hangup
+                  IFNE    REMOTE
+                    lda       <rdpid
+                    beq       qt0
+                    ldb       #S$Kill
+                    os9       F$Send
+qt0                 lda       <shpid
+                    beq       qt1
+                    ldb       #S$Kill
+                    os9       F$Send
+                    lda       <pin
+                    os9       I$Close
+                    lda       <pout
+                    os9       I$Close
+qt1
+                  ENDC
                     clrb
                     lbra      exit
 
@@ -315,16 +370,344 @@ doframe
                     lbra      sendfr
 df1                 cmpa      #'K       ; keys: not here, but give credit
                     bne       df2
+                  IFNE    REMOTE
+                    lbsr      dokeys
+                  ENDC
                     lda       #'k
                     ldy       #0
                     lbra      sendfr
 df2                 cmpa      #'S
+                  IFNE    REMOTE
+                    lbeq      vscreen
+                  ELSE
                     beq       doscreen
+                  ENDC
                     cmpa      #'F
                     lbeq      doput
                     cmpa      #'U
                     lbeq      doget
                     rts
+
+                  IFNE    REMOTE
+********************************************************************
+* The shell, through two pipes
+
+pipenm              fcc       "/pipe"
+                    fcb       C$CR
+shellnm             fcc       "shell"
+                    fcb       C$CR
+shparm              fcb       C$CR
+
+* Start a shell with input from pin, output to pout. Carry on error.
+startsh             clr       ringh,u
+                    clr       ringt,u
+                    clr       <llen
+                    clr       <shpid
+                    clr       <rdpid
+                    leax      pipenm,pcr
+                    lda       #UPDAT.
+                    os9       I$Open
+                    lbcs       ss9
+                    sta       <pin
+                    leax      pipenm,pcr
+                    lda       #UPDAT.
+                    os9       I$Open
+                    lbcs       ss9
+                    sta       <pout
+                    clra                ; keep our paths 0, 1, 2
+                    os9       I$Dup
+                    sta       <sv0
+                    lda       #1
+                    os9       I$Dup
+                    sta       <sv0+1
+                    lda       #2
+                    os9       I$Dup
+                    sta       <sv0+2
+                    clra                ; the shell gets the pipes
+                    os9       I$Close
+                    lda       <pin
+                    os9       I$Dup
+                    lda       #1
+                    os9       I$Close
+                    lda       <pout
+                    os9       I$Dup
+                    lda       #2
+                    os9       I$Close
+                    lda       <pout
+                    os9       I$Dup
+                    pshs      u
+                    leax      shellnm,pcr
+                    leau      shparm,pcr
+                    ldy       #1
+                    lda       #Prgrm+Objct
+                    clrb
+                    os9       F$Fork
+                    puls      u
+                    pshs      cc,b
+                    bcs       ss1
+                    sta       <shpid
+ss1                 clra                ; our paths back
+                    os9       I$Close
+                    lda       <sv0
+                    os9       I$Dup
+                    lda       #1
+                    os9       I$Close
+                    lda       <sv0+1
+                    os9       I$Dup
+                    lda       #2
+                    os9       I$Close
+                    lda       <sv0+2
+                    os9       I$Dup
+                    lda       <sv0
+                    os9       I$Close
+                    lda       <sv0+1
+                    os9       I$Close
+                    lda       <sv0+2
+                    os9       I$Close
+                    lbsr      vclear
+                    puls      cc,b
+                    bcs       ss9
+* The reader: our own module, with the pipe as its input
+                    clra
+                    os9       I$Dup
+                    sta       <sv0
+                    clra
+                    os9       I$Close
+                    lda       <pout
+                    os9       I$Dup
+                    leax      work,u    ; parameter "*hhhh" = ring address
+                    lda       #'*
+                    sta       ,x+
+                    leay      ringh,u
+                    tfr       y,d
+                    lbsr      hex2
+                    tfr       b,a
+                    lbsr      hex2
+                    lda       #C$CR
+                    sta       ,x
+                    pshs      u
+                    leax      name,pcr
+                    leau      work,u
+                    ldy       #6
+                    lda       #Prgrm+Objct
+                    clrb
+                    os9       F$Fork
+                    puls      u
+                    pshs      cc,b
+                    bcs       ss2
+                    sta       <rdpid
+ss2                 clra
+                    os9       I$Close
+                    lda       <sv0
+                    os9       I$Dup
+                    lda       <sv0
+                    os9       I$Close
+                    puls      cc,b,pc
+ss9                 rts
+
+* A as two hex digits at X+
+hex2                pshs      a
+                    lsra
+                    lsra
+                    lsra
+                    lsra
+                    bsr       hex1
+                    puls      a
+hex1                anda      #$0F
+                    adda      #'0
+                    cmpa      #'9
+                    bls       hx1
+                    adda      #7
+hx1                 sta       ,x+
+                    rts
+
+* Reader process: copy path 0 to the ring of the parent
+reader              leax      1,x
+                    bsr       gethex
+                    sta       <rp
+                    bsr       gethex
+                    sta       <rp+1
+rd_lp               clra
+                    leax      key,u
+                    ldy       #1
+                    os9       I$Read
+                    bcs       rd_end
+rd_put              ldx       <rp
+                    ldb       ,x        ; head
+                    incb
+                    cmpb      1,x       ; full?
+                    beq       rd_full
+                    decb
+                    leay      2,x
+                    lda       <key
+                    sta       b,y
+                    incb
+                    stb       ,x
+                    bra       rd_lp
+rd_full             ldx       #2
+                    os9       F$Sleep
+                    bra       rd_put
+rd_end              os9       F$Exit
+
+* Two hex digits at X+ to A
+gethex              bsr       gh1
+                    lsla
+                    lsla
+                    lsla
+                    lsla
+                    pshs      a
+                    bsr       gh1
+                    ora       ,s+
+                    rts
+gh1                 lda       ,x+
+                    suba      #'0
+                    cmpa      #9
+                    bls       gh2
+                    suba      #7
+gh2                 rts
+
+* Copy what the shell wrote (the reader puts it in the ring) to the
+* virtual screen. A pipe has no SS.Ready, so the reader waits for it.
+shpoll              ldb       ringt,u
+                    cmpb      ringh,u
+                    beq       sp9
+                    leax      ring,u
+                    lda       b,x
+                    inc       ringt,u
+                    bsr       vput
+                    bra       shpoll
+sp9                 rts
+
+* Put A on the virtual screen
+vput                cmpa      #C$CR
+                    beq       vnl
+                    cmpa      #C$LF
+                    beq       vp9
+                    cmpa      #C$BSP
+                    beq       vbs
+                    cmpa      #$0C      ; form feed: clear
+                    beq       vclear
+                    cmpa      #C$SPAC
+                    blo       vp9
+                    pshs      a
+                    lda       <cy
+                    ldb       #32
+                    mul
+                    addb      <cx
+                    adca      #0
+                    leax      scr,u
+                    leax      d,x
+                    puls      a
+                    sta       ,x
+                    inc       <cx
+                    lda       <cx
+                    cmpa      #32
+                    blo       vp9
+vnl                 clr       <cx
+                    inc       <cy
+                    lda       <cy
+                    cmpa      #16
+                    blo       vp9
+                    dec       <cy       ; scroll up one row
+                    leax      scr,u
+                    ldb       #32*15/2
+vs1                 ldy       32,x
+                    sty       ,x++
+                    decb
+                    bne       vs1
+                    ldb       #32
+                    bra       vcl1
+vbs                 tst       <cx
+                    beq       vp9
+                    dec       <cx
+vp9                 rts
+vclear              clr       <cx
+                    clr       <cy
+                    leax      scr,u
+                    clrb                ; 256 words = 512 bytes
+                    lda       #C$SPAC
+vcl0                sta       ,x+
+                    sta       ,x+
+                    decb
+                    bne       vcl0
+                    rts
+vcl1                lda       #C$SPAC   ; clear B bytes at X
+vcl2                sta       ,x+
+                    decb
+                    bne       vcl2
+                    rts
+
+* Keys from the PC (buf, rcnt bytes): edit a line, send it on CR
+dokeys              leax      buf,u
+                    ldd       <rcnt
+                    beq       dk9
+                    pshs      b         ; at most 256 here
+dk1                 lda       ,x+
+                    pshs      x
+                    bsr       dokey
+                    puls      x
+                    dec       ,s
+                    bne       dk1
+                    leas      1,s
+dk9                 rts
+dokey               cmpa      #C$CR
+                    beq       dk_cr
+                    cmpa      #C$BSP
+                    beq       dk_bs
+                    cmpa      #$7F
+                    beq       dk_bs
+                    lbhi      dk_x      ; only plain ASCII for the shell
+                    cmpa      #C$SPAC
+                    blo       dk_x
+                    ldb       <llen
+                    cmpb      #LINESZ-1
+                    bhs       dk_x
+                    leax      lbuf,u
+                    sta       b,x
+                    inc       <llen
+                    lbra      vput
+dk_bs               tst       <llen
+                    beq       dk_x
+                    dec       <llen
+                    lda       #C$BSP
+                    lbsr      vput
+                    lda       #C$SPAC
+                    lbsr      vput
+                    lda       #C$BSP
+                    lbra      vput
+dk_cr               lbsr      vput
+                    leax      lbuf,u
+                    ldb       <llen
+                    lda       #C$CR
+                    sta       b,x
+                    incb
+                    clra
+                    tfr       d,y
+                    clr       <llen
+                    lda       <pin
+                    os9       I$WritLn
+dk_x                rts
+
+* Send the virtual screen
+vscreen             leax      buf,u
+                    ldd       #$0020    ; mode 0, 32 wide
+                    std       ,x
+                    lda       #16
+                    ldb       <cx
+                    std       2,x
+                    lda       <cy
+                    ldb       #32       ; stride
+                    std       4,x
+                    lda       #'S
+                    ldy       #6+512
+                    lbsr      sendhdr
+                    leax      buf,u
+                    ldy       #6
+                    lbsr      wrt1
+                    leax      scr,u
+                    ldy       #512
+                    lbra      wrt1
+                  ENDC
 
 * Screen: one line of text, so the web page shows something
 doscreen            leax      buf,u
@@ -963,6 +1346,18 @@ rxf1                leax      rtype,u
                     lda       <rlen+1   ; to the 6809 order
                     ldb       <rlen
                     std       <rlen
+* A frame the PC never sends means lost bytes: start again
+                    lda       <rtype
+                    leax      ftab,pcr
+rxc1                tst       ,x
+                    beq       rsync
+                    cmpa      ,x
+                    beq       rxc2
+                    leax      3,x
+                    bra       rxc1
+rxc2                ldd       <rlen
+                    cmpd      1,x
+                    bhi       rsync
                     cmpd      #BUFSZ
                     bls       rxf2
                     ldd       #BUFSZ
@@ -984,6 +1379,49 @@ rxf3                beq       rxf8
                     bra       rxf3
 rxf8                clra
 rxf9                rts
+
+* Drop what comes until the line is quiet; return an empty frame 0
+rsync
+                  IFNE    DEBUG
+                    lda       #'?
+                    lbsr      putc
+                  ENDC
+rsy1                lbsr      ready
+                    bcs       rsy2
+                    lbsr      rd1
+                    bra       rsy1
+rsy2                ldx       #5
+                    os9       F$Sleep
+                    lbsr      ready
+                    bcc       rsy1
+                    clr       <rtype
+                    ldd       #0
+                    std       <rcnt
+                    clra
+                    rts
+
+* Frames from the PC: type, longest length
+ftab                fcb       'A
+                    fdb       0
+                    fcb       'P
+                    fdb       0
+                    fcb       'S
+                    fdb       0
+                    fcb       'E
+                    fdb       0
+                    fcb       'C
+                    fdb       0
+                    fcb       'K
+                    fdb       256
+                    fcb       'F
+                    fdb       40
+                    fcb       'U
+                    fdb       40
+                    fcb       'D
+                    fdb       256
+                    fcb       'w
+                    fdb       1
+                    fcb       0
 
 * Send a frame: type A, Y bytes at X
 sendfr              pshs      x,y

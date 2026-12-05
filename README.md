@@ -18,8 +18,11 @@ En NitrOS-9 (y OS-9) hay dos órdenes, en `os9/`:
 | --- | --- |
 | `dragondrop [host:puerto]` | Llama al PC y espera archivos; el PC también puede leer archivos del directorio de datos. BREAK o Q sale. |
 | `dragonsend [host:puerto] archivo...` | Llama al PC, manda los archivos a la bandeja y cuelga. |
+| `dragonr [host:puerto]` | Como dragondrop, y además abre un shell que el PC maneja: `remote type` escribe en él y `remote screen` muestra su salida en una pantalla virtual de 32x16. |
 
 Usan `/T1` (driver `sc6551` en `$FF04`, 9600 baudios). Sin `host:puerto` llaman a `127.0.0.1:8192`.
+
+El 6551 guarda un solo byte. Si el Dragon lee el disquete mientras el PC manda datos, se pueden perder bytes: dragondrop lo evita porque el PC espera cada respuesta; en dragonr, una trama dañada se descarta y el PC repite la petición.
 
 ## Requisitos
 
@@ -81,6 +84,7 @@ test/remote-test.sh dragondos
 test/remote-test.sh hdbdos
 test/dropsend-test.sh
 test/os9-test.sh
+test/os9r-test.sh
 ```
 
 En NitrOS-9 a 9600 baudios: unos 400 B/s al escribir en el Dragon y 1 KB/s al leer.
@@ -88,4 +92,4 @@ En NitrOS-9 a 9600 baudios: unos 400 B/s al escribir en el Dragon y 1 KB/s al le
 ## Pendiente
 
 - OS-9 de Dragon Data (driver ACIA51) sin probar.
-- DragonR para NitrOS-9 (control remoto).
+- dragonr en OS-9 Level 2: el lector de la tubería escribe en la memoria del padre, y eso solo vale en Level 1.
