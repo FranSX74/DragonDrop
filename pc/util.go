@@ -95,7 +95,7 @@ type Config struct {
 
 func loadConfig() Config {
 	cfg := Config{Port: DefaultPort, Announce: true,
-		AP: APConfig{SSID: "MSXDROP", PSK: "dragondrop1", Channel: 6}}
+		AP: APConfig{SSID: "DRAGONDROP", PSK: "dragondrop1", Channel: 6}}
 	data, err := os.ReadFile(ConfigFile)
 	if err == nil {
 		// the defaults stay for every key the file leaves out
@@ -237,7 +237,7 @@ func safeMSXName(name string) string {
 		}
 	}
 	if b.Len() == 0 {
-		return "MSX.BIN"
+		return "DRAGON.BIN"
 	}
 	return b.String()
 }
@@ -259,7 +259,7 @@ func freeName(folder, name string) string {
 
 // ---------------------------------------------------------------- MSX text
 
-// toMSXKeys turns text into bytes for the MSX keyboard buffer. The MSX
+// toMSXKeys turns text into bytes for the Dragon keyboard buffer. The Dragon
 // international charset matches CP437 in 80h-AFh (accents, ñ, ¿, ¡); anything
 // else loses its accent.
 func toMSXKeys(text string) []byte {

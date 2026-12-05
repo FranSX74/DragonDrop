@@ -1,36 +1,39 @@
-MSXRemote para Windows
+DragonRemote para Windows
 ======================
 
-MSXRemote.exe   Doble clic: pone el icono de MSXDrop en la bandeja (junto al reloj;
+DragonRemote.exe   Doble clic: pone el icono de DragonRemote en la bandeja (junto al reloj;
                 si no se ve, en la flecha ^). Clic en el icono: menú para enviar
-                archivos al MSX, abrir el panel en el navegador, pegar texto en el
-                MSX y elegir la carpeta de lo que llega del MSX.
-msxdrop.exe     Para la consola (cmd o PowerShell): msxdrop send, status,
-                remote console... Habla con MSXRemote si está abierto.
-                msxdrop help da la lista de órdenes.
+                archivos al Dragon, abrir el panel en el navegador, pegar texto en el
+                Dragon y elegir la carpeta de lo que llega del Dragon.
+dragondrop.exe     Para la consola (cmd o PowerShell): dragondrop send, status,
+                remote console... Habla con DragonRemote si está abierto.
+                dragondrop help da la lista de órdenes.
 
 Primera vez:
 - Windows puede avisar de que el programa no está firmado: "Más información"
   y "Ejecutar de todas formas".
 - El cortafuegos pregunta si deja entrar conexiones: marca "Redes privadas".
-  Sin ese permiso el MSX no llega al PC.
+  Sin ese permiso el Dragon no llega al PC.
 
-En el MSX (MSX-DOS 2 o Nextor con UNAPI TCP/IP): MSXDROP para recibir,
-MSXSEND ARCHIVO para enviar. En BASIC: BLOAD"MSXR.BIN",R para manejarlo
-desde el PC. Los tres están en la página de la versión en GitHub.
+En el Dragon, en BASIC: RUN"DRAGDROP" para recibir, RUN"DRAGSEND" para
+enviar y RUN"DRAGONR" para manejarlo desde el PC. Los tres van en el disco
+de la versión.
 
-https://github.com/FranSX74/MSXRemote
+https://github.com/FranSX74/DragonDROP
 
 
-MSXRemote for Windows
+DragonRemote for Windows
 =====================
 
-MSXRemote.exe   Double click: puts the MSXDrop icon in the notification area.
+DragonRemote.exe   Double click: puts the DragonRemote icon in the notification area.
                 Click it for the menu: send files, open the panel in the browser,
-                paste text into the MSX, choose the folder for what the MSX sends.
-msxdrop.exe     For the console: msxdrop send, status, remote console...
-                It talks to MSXRemote when it is open. msxdrop help lists them.
+                paste text into the Dragon, choose the folder for what the Dragon sends.
+dragondrop.exe     For the console: dragondrop send, status, remote console...
+                It talks to DragonRemote when it is open. dragondrop help lists them.
 
 First time: Windows may warn that the program is not signed ("More info",
 "Run anyway"). The firewall asks to allow connections: tick "Private
-networks", or the MSX cannot reach the PC.
+networks", or the Dragon cannot reach the PC.
+
+On the Dragon, in BASIC: RUN"DRAGDROP" to receive, RUN"DRAGSEND" to send
+and RUN"DRAGONR" to control it from the PC. All three are on the release disk.

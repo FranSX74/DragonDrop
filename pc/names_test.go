@@ -24,7 +24,7 @@ func TestSameAsPython(t *testing.T) {
 	taken := map[string]bool{"GAME.ROM": true}
 	got, _ := to83("game.rom", taken)
 	eq("to83 taken", got, "GAME~1.ROM")
-	for in, want := range map[string]string{"../a b.txt": "a_b.txt", "...": "MSX.BIN", `dir\x?.bin`: "x_.bin", "ñ.txt": "_.txt"} {
+	for in, want := range map[string]string{"../a b.txt": "a_b.txt", "...": "DRAGON.BIN", `dir\x?.bin`: "x_.bin", "ñ.txt": "_.txt"} {
 		eq("safe "+in, safeMSXName(in), want)
 	}
 	eq("crc", fmt.Sprintf("%04X", crc16([]byte("123456789"))), "29B1")

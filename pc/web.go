@@ -18,7 +18,7 @@ import (
 var webPage []byte
 
 // isLocal: the web page and its API are only for this PC (port 8090 is open
-// to the LAN for the MSX). The Host check stops DNS rebinding.
+// to the LAN for the Dragon). The Host check stops DNS rebinding.
 func isLocal(r *http.Request) bool {
 	ip := clientIP(r)
 	if !strings.HasPrefix(ip, "127.") && ip != "::1" && ip != "::ffff:127.0.0.1" {
@@ -53,7 +53,7 @@ func body(r *http.Request, limit int64) ([]byte, error) {
 	return data, nil
 }
 
-// web answers the page and /api/*; false means the request is the MSX's.
+// web answers the page and /api/*; false means the request is the Dragon's.
 func (s *Server) web(w http.ResponseWriter, r *http.Request) bool {
 	path := r.URL.Path
 	if strings.HasPrefix(path, "/api/") {
@@ -223,7 +223,7 @@ func (s *Server) api(w http.ResponseWriter, r *http.Request, path string) error 
 		st.mu.Unlock()
 		switch {
 		case req.Pick:
-			if dir := pickFolder("Carpeta para lo que llegue del MSX", inbox); dir != "" {
+			if dir := pickFolder("Carpeta para lo que llegue del Dragon", inbox); dir != "" {
 				if _, err := st.setInbox(dir); err != nil {
 					return err
 				}

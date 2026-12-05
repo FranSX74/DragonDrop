@@ -25,21 +25,21 @@ const (
 	keyChunk    = 200
 	remoteChunk = 256
 	remoteDead  = 12.0
-	inDOS       = "el MSX está en MSX-DOS: los archivos solo pasan con el MSX en BASIC"
+	inDOS       = "el Dragon está en MSX-DOS: los archivos solo pasan con el Dragon en BASIC"
 )
 
 var (
-	errNotConnected = errors.New("el MSX remoto no está conectado")
-	errNoAnswer     = errors.New("el MSX no contesta (¿está ocupado fuera del Ok?)")
+	errNotConnected = errors.New("el Dragon remoto no está conectado")
+	errNoAnswer     = errors.New("el Dragon no contesta (¿está ocupado fuera del Ok?)")
 	errRemoteInDOS  = errors.New(inDOS)
 	errCancelled    = errors.New("cancelado")
 )
 
-// existsError: the file is on the MSX disk and overwrite was not asked for.
+// existsError: the file is on the Dragon disk and overwrite was not asked for.
 type existsError struct{ name string }
 
 func (e existsError) Error() string {
-	return e.name + " ya existe en el MSX (usa -o para sobrescribir)"
+	return e.name + " ya existe en el Dragon (usa -o para sobrescribir)"
 }
 
 type frame struct {
@@ -141,7 +141,7 @@ func (r *Remote) reader(conn net.Conn) {
 			break
 		}
 		if dead {
-			why = "sin noticias del MSX"
+			why = "sin noticias del Dragon"
 			break
 		}
 		conn.SetReadDeadline(time.Now().Add(time.Second))
@@ -166,7 +166,7 @@ func (r *Remote) reader(conn net.Conn) {
 				continue
 			}
 			if errors.Is(err, io.EOF) {
-				why = "el MSX cerró"
+				why = "el Dragon cerró"
 			} else {
 				why = err.Error()
 			}
@@ -198,7 +198,7 @@ func (r *Remote) frame(f frame) {
 	case 'H':
 		h := string(f.payload)
 		r.hello = &h
-		r.send('A', nil) // keeps the MSX from thinking we are gone
+		r.send('A', nil) // keeps the Dragon from thinking we are gone
 	case 'k':
 		r.credit = true
 		r.pushKeys()
@@ -227,7 +227,7 @@ func (r *Remote) send(kind byte, payload []byte) error {
 	return err
 }
 
-// pushKeys sends the next piece of keys if the MSX has room; the caller holds r.mu.
+// pushKeys sends the next piece of keys if the Dragon has room; the caller holds r.mu.
 func (r *Remote) pushKeys() {
 	if r.credit && len(r.keys) > 0 && r.sock != nil {
 		n := min(keyChunk, len(r.keys))
@@ -320,14 +320,14 @@ func (r *Remote) reply(kinds string, wait float64) (frame, error) {
 			r.replies = r.replies[1:]
 			if strings.IndexByte(kinds, f.kind) >= 0 {
 				if len(f.payload) == 0 {
-					return f, errors.New("respuesta vacía del MSX")
+					return f, errors.New("respuesta vacía del Dragon")
 				}
 				return f, nil
 			}
 			continue
 		}
 		if r.sock == nil {
-			return frame{}, errors.New("el MSX remoto se ha desconectado")
+			return frame{}, errors.New("el Dragon remoto se ha desconectado")
 		}
 		if time.Now().After(end) {
 			return frame{}, errNoAnswer
@@ -336,7 +336,7 @@ func (r *Remote) reply(kinds string, wait float64) (frame, error) {
 	}
 }
 
-// putFile writes data to the MSX disk as name83. progress(done, total) false = cancel.
+// putFile writes data to the Dragon disk as name83. progress(done, total) false = cancel.
 func (r *Remote) putFile(data []byte, name83 string, overwrite bool, progress func(int, int) bool) error {
 	r.xfer.Lock()
 	defer r.xfer.Unlock()
@@ -364,7 +364,7 @@ func (r *Remote) putFile(data []byte, name83 string, overwrite bool, progress fu
 	case 1:
 		return existsError{name83}
 	default:
-		return errors.New("error de disco en el MSX al crear el archivo")
+		return errors.New("error de disco en el Dragon al crear el archivo")
 	}
 	for off := 0; off < len(data); off += remoteChunk {
 		end := min(off+remoteChunk, len(data))
@@ -376,7 +376,7 @@ func (r *Remote) putFile(data []byte, name83 string, overwrite bool, progress fu
 			return err
 		}
 		if f.payload[0] != 0 {
-			return errors.New("error de disco en el MSX al escribir")
+			return errors.New("error de disco en el Dragon al escribir")
 		}
 		if progress != nil {
 			r.mu.Unlock() // progress takes the state lock
@@ -397,7 +397,7 @@ func (r *Remote) putFile(data []byte, name83 string, overwrite bool, progress fu
 		return err
 	}
 	if f.payload[0] != 0 {
-		return errors.New("error de disco en el MSX al cerrar el archivo")
+		return errors.New("error de disco en el Dragon al cerrar el archivo")
 	}
 	return nil
 }
@@ -422,7 +422,7 @@ func (r *Remote) getFile(name83 string) ([]byte, error) {
 		return nil, errRemoteInDOS
 	}
 	if f.payload[0] != 0 || len(f.payload) < 5 {
-		return nil, fmt.Errorf("%s no existe en el MSX", name83)
+		return nil, fmt.Errorf("%s no existe en el Dragon", name83)
 	}
 	size := int(binary.LittleEndian.Uint32(f.payload[1:5]))
 	var data []byte
@@ -441,12 +441,12 @@ func (r *Remote) getFile(name83 string) ([]byte, error) {
 	}
 	// The Dragon cannot know the size before reading: FFFFFFFF = unknown.
 	if f.payload[0] != 0 || (size != 0xFFFFFFFF && len(data) != size) {
-		return nil, fmt.Errorf("lectura incompleta en el MSX (%d de %d bytes)", len(data), size)
+		return nil, fmt.Errorf("lectura incompleta en el Dragon (%d de %d bytes)", len(data), size)
 	}
 	return data, nil
 }
 
-// remoteDeliver hands queued files to MSXR when the MSX is in BASIC with the agent loaded.
+// remoteDeliver hands queued files to MSXR when the Dragon is in BASIC with the agent loaded.
 func remoteDeliver(st *State, stop <-chan struct{}) {
 	sleep := func(d time.Duration) bool {
 		select {
@@ -493,7 +493,7 @@ func remoteDeliver(st *State, stop <-chan struct{}) {
 			result = "exist"
 		case errors.Is(err, errCancelled):
 			continue
-		case errors.Is(err, errRemoteInDOS): // it waits in the queue until the MSX is back in BASIC
+		case errors.Is(err, errRemoteInDOS): // it waits in the queue until the Dragon is back in BASIC
 			st.mu.Lock()
 			if st.inQueue(it) {
 				it.Status = "queued"
@@ -510,7 +510,7 @@ func remoteDeliver(st *State, stop <-chan struct{}) {
 				it.Retries++
 				if it.Retries > 3 {
 					st.finish(it, "err")
-					notify("Fallo al enviar al MSX", fmt.Sprintf("%s (%v)", it.Name, err), true)
+					notify("Fallo al enviar al Dragon", fmt.Sprintf("%s (%v)", it.Name, err), true)
 				}
 			}
 			st.mu.Unlock()
@@ -521,10 +521,10 @@ func remoteDeliver(st *State, stop <-chan struct{}) {
 			if result == "ok" {
 				it.Done = it.Size
 				st.finish(it, "ok")
-				notify("Enviado al MSX", fmt.Sprintf("%s (%s)", it.Name, human(it.Size)), false)
+				notify("Enviado al Dragon", fmt.Sprintf("%s (%s)", it.Name, human(it.Size)), false)
 			} else {
 				st.finish(it, "exist")
-				notify("Ya existe en el MSX", it.Name+": reenvía con sobrescribir", true)
+				notify("Ya existe en el Dragon", it.Name+": reenvía con sobrescribir", true)
 			}
 		}
 		st.mu.Unlock()

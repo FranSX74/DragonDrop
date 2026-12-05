@@ -15,7 +15,7 @@ func nativeClipboard() (string, bool)             { return "", false }
 // errorBox: on the desktop there may be no terminal, so also a notification.
 func errorBox(msg string) {
 	fmt.Fprintln(os.Stderr, "dragondrop: "+msg)
-	notify("MSXRemote", msg, true)
+	notify("DragonRemote", msg, true)
 }
 
 // Start at login: a .desktop file in the XDG autostart folder.
@@ -45,8 +45,8 @@ func setAutostart(on bool) error {
 	}
 	return os.WriteFile(f, []byte(fmt.Sprintf(`[Desktop Entry]
 Type=Application
-Name=MSXRemote
-Comment=MSXDrop: files and keyboard for the MSX
+Name=DragonRemote
+Comment=DragonRemote: files and keyboard for the Dragon
 Exec="%s" tray
 Icon=msxremote
 Terminal=false

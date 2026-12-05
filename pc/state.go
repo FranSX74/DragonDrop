@@ -280,9 +280,9 @@ func (st *State) writerLoop(stop <-chan struct{}) {
 		st.mu.Unlock()
 		if last != nil && conn != *last {
 			if conn {
-				notify("MSX conectado", who, false)
+				notify("Dragon conectado", who, false)
 			} else {
-				notify("MSX desconectado", who, false)
+				notify("Dragon desconectado", who, false)
 			}
 		}
 		last = &conn
@@ -431,7 +431,7 @@ func (st *State) dropStale() {
 		if t-u.Last > UpStale {
 			delete(st.uploads, id)
 			u.drop("err")
-			notify("Fallo al recibir del MSX", u.Name+": el MSX dejó de enviar", true)
+			notify("Fallo al recibir del Dragon", u.Name+": el Dragon dejó de enviar", true)
 			st.touch()
 		}
 	}

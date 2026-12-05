@@ -55,5 +55,5 @@ Estado y siguiente paso. Se actualiza tras cada paso.
 - test/dropsend-test.sh (DragonDOS). XUI=sdl SDL_VIDEODRIVER=offscreen para ir a velocidad real.
 ## Siguiente paso
 - Disco HDB-DOS con DRAGONR (decb) y cargadores LOADM.
-- F1 resto: textos "MSX" → "Dragon" en servidor/web/bandeja, install.sh, README.md del repo.
+- F1 resto: install.sh. (Textos Dragon y README hechos; app de bandeja = DragonRemote, porque en Windows DragonDrop.exe chocaría con dragondrop.exe. El enlace github.com/FranSX74/DragonDROP del LEEME aún no existe.)
 - F4: NitrOS-9 (dragondrop/dragonsend sobre /T1 con el driver t1_sc6551dragon; DragonR como proceso).

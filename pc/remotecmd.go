@@ -17,7 +17,7 @@ import (
 	"golang.org/x/term"
 )
 
-const typeHelp = "el MSX no ha tecleado todo todavía (¿está ejecutando algo?)"
+const typeHelp = "el Dragon no ha tecleado todo todavía (¿está ejecutando algo?)"
 
 func cmdRemote(a args) {
 	if len(a.pos) == 0 {
@@ -347,7 +347,7 @@ func padRight(s string, w int) string {
 	return s + strings.Repeat(" ", w-len(r))
 }
 
-// cmdRemoteConsole shows the MSX screen in this terminal; keys go to the MSX.
+// cmdRemoteConsole shows the Dragon screen in this terminal; keys go to the Dragon.
 // The screen is asked for sparingly: the ESP is slow. Fast after a key, slow when idle.
 func cmdRemoteConsole(interval float64) {
 	fd := int(os.Stdin.Fd())
@@ -412,7 +412,7 @@ func cmdRemoteConsole(interval float64) {
 				if time.Since(lastKey).Seconds() < fastFor {
 					every = fast
 				}
-				msg := fmt.Sprintf(" MSXR · Ctrl+Q sale · cada %g s", every)
+				msg := fmt.Sprintf(" DragonR · Ctrl+Q sale · cada %g s", every)
 				if len(toStrings(sc["lines"])) == 0 {
 					msg = fmt.Sprintf(" SCREEN %v: no es un modo de texto ·", sc["mode"]) + msg
 				}

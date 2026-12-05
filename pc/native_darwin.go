@@ -17,7 +17,7 @@ func nativeClipboard() (string, bool)             { return "", false }
 // errorBox: MSXRemote.app has no terminal, so a dialog too.
 func errorBox(msg string) {
 	fmt.Fprintln(os.Stderr, "dragondrop: "+msg)
-	exec.Command("osascript", "-e", fmt.Sprintf("display alert %q message %q as critical", "MSXRemote", msg)).Run()
+	exec.Command("osascript", "-e", fmt.Sprintf("display alert %q message %q as critical", "DragonRemote", msg)).Run()
 }
 
 // Start at login: a LaunchAgent that runs this program (inside MSXRemote.app).

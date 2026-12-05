@@ -1,6 +1,6 @@
 package main
 
-// The MSX always opens the connection (MSXDROP.COM polls this server).
+// The Dragon always opens the connection (MSXDROP.COM polls this server).
 // Protocol (HTTP/1.0, one request per connection, numbers in hex):
 //   GET /h?n=NAME            heartbeat                -> "OK"
 //   GET /q                   next file in the queue   -> "id size flags NAME.EXT\n" or empty
@@ -28,7 +28,7 @@ import (
 
 type Server struct{ st *State }
 
-// reply writes a response with only the headers the MSX needs.
+// reply writes a response with only the headers the Dragon needs.
 func reply(w http.ResponseWriter, code int, body []byte, headers ...string) {
 	h := w.Header()
 	h["Date"] = nil
@@ -250,13 +250,13 @@ func (s *Server) getDone(w http.ResponseWriter, id int, result string) {
 			it.Done = it.Size
 			st.finish(it, "ok")
 			st.log("done", it.Name)
-			notify("Enviado al MSX", fmt.Sprintf("%s (%s)", it.Name, human(it.Size)), false)
+			notify("Enviado al Dragon", fmt.Sprintf("%s (%s)", it.Name, human(it.Size)), false)
 		case "exist":
 			st.finish(it, "exist")
-			notify("Ya existe en el MSX", it.Name+": reenvía con sobrescribir", true)
+			notify("Ya existe en el Dragon", it.Name+": reenvía con sobrescribir", true)
 		default:
 			st.finish(it, "err")
-			notify("Fallo al enviar al MSX", fmt.Sprintf("%s (%s)", it.Name, result), true)
+			notify("Fallo al enviar al Dragon", fmt.Sprintf("%s (%s)", it.Name, result), true)
 		}
 	}
 	st.mu.Unlock()
@@ -346,7 +346,7 @@ func (s *Server) upChunk(w http.ResponseWriter, id, off int, body []byte, crc in
 	if st.fault > 0 && rand.Float64() < st.fault {
 		kind := []string{"bad", "lost"}[rand.IntN(2)]
 		st.log("FAULT", kind, name, fmt.Sprintf("0x%x", off))
-		if kind == "bad" { // as if the chunk came broken (it is already written: the MSX sends it again)
+		if kind == "bad" { // as if the chunk came broken (it is already written: the Dragon sends it again)
 			reply(w, 400, []byte("fault\r\n"))
 		} else { // chunk kept, answer lost
 			hijackClose(w, nil)
@@ -404,7 +404,7 @@ func (s *Server) upEnd(w http.ResponseWriter, id int) {
 	size := u.Size
 	st.mu.Unlock()
 	st.touch()
-	notify("Recibido del MSX", fmt.Sprintf("%s (%s)", filepath.Base(final), human(size)), false)
+	notify("Recibido del Dragon", fmt.Sprintf("%s (%s)", filepath.Base(final), human(size)), false)
 	reply(w, 200, []byte(filepath.Base(final)+"\r\n"))
 }
 

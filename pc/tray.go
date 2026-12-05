@@ -17,40 +17,40 @@ import (
 
 var trayTexts = map[string][2]string{ // Spanish, English
 	"starting":    {"Arrancando…", "Starting…"},
-	"waiting":     {"Esperando al MSX", "Waiting for the MSX"},
-	"connected":   {"MSX conectado (%s)", "MSX connected (%s)"},
+	"waiting":     {"Esperando al Dragon", "Waiting for the Dragon"},
+	"connected":   {"Dragon conectado (%s)", "Dragon connected (%s)"},
 	"sending":     {"Enviando %s · %d %%", "Sending %s · %d%%"},
 	"receiving":   {"Recibiendo %s · %d %%", "Receiving %s · %d%%"},
-	"hint":        {"En el MSX: MSXDROP (o MSXDROP %s)", "On the MSX: MSXDROP (or MSXDROP %s)"},
-	"hintNoIP":    {"En el MSX: MSXDROP", "On the MSX: MSXDROP"},
+	"hint":        {"En el Dragon: RUN\"DRAGDROP\" (PC en %s)", "On the Dragon: RUN\"DRAGDROP\" (PC at %s)"},
+	"hintNoIP":    {"En el Dragon: RUN\"DRAGDROP\"", "On the Dragon: RUN\"DRAGDROP\""},
 	"send":        {"Enviar archivos…", "Send files…"},
-	"sendTitle":   {"Enviar al MSX", "Send to the MSX"},
+	"sendTitle":   {"Enviar al Dragon", "Send to the Dragon"},
 	"panel":       {"Abrir panel", "Open panel"},
-	"paste":       {"Pegar en el MSX", "Paste into the MSX"},
+	"paste":       {"Pegar en el Dragon", "Paste into the Dragon"},
 	"pasteDone":   {"%d líneas tecleadas", "%d lines typed"},
 	"pasteEmpty":  {"El portapapeles no tiene texto", "The clipboard has no text"},
-	"pasteBusy":   {"El MSX no ha tecleado todo todavía", "The MSX has not typed it all yet"},
-	"inbox":       {"Lo recibido del MSX", "Received from the MSX"},
+	"pasteBusy":   {"El Dragon no ha tecleado todo todavía", "The Dragon has not typed it all yet"},
+	"inbox":       {"Lo recibido del Dragon", "Received from the Dragon"},
 	"inboxOpen":   {"Abrir la carpeta", "Open the folder"},
 	"inboxPick":   {"Cambiar la carpeta…", "Change the folder…"},
-	"inboxTitle":  {"Carpeta para lo que llegue del MSX", "Folder for what comes from the MSX"},
+	"inboxTitle":  {"Carpeta para lo que llegue del Dragon", "Folder for what comes from the Dragon"},
 	"cancel":      {"Cancelar envíos (%d)", "Cancel sends (%d)"},
 	"login":       {"Arrancar al iniciar sesión", "Start at login"},
 	"quit":        {"Salir", "Quit"},
 	"noTray":      {"Este escritorio no muestra iconos de bandeja (en GNOME, instala la extensión AppIndicator). El servicio sigue en marcha: usa el panel; para pararlo, dragondrop off.", "This desktop shows no tray icons (on GNOME, install the AppIndicator extension). The service keeps running: use the panel; to stop it, dragondrop off."},
-	"cannotStart": {"MSXRemote no puede arrancar:\n\n%s", "MSXRemote cannot start:\n\n%s"},
+	"cannotStart": {"DragonRemote no puede arrancar:\n\n%s", "DragonRemote cannot start:\n\n%s"},
 	"error":       {"Error", "Error"},
 }
 
 // English titles for the service's notifications (they are written in Spanish).
 var notifyTitles = map[string]string{
-	"MSX conectado":            "MSX connected",
-	"MSX desconectado":         "MSX disconnected",
-	"Enviado al MSX":           "Sent to the MSX",
-	"Ya existe en el MSX":      "Already on the MSX",
-	"Fallo al enviar al MSX":   "Could not send to the MSX",
-	"Recibido del MSX":         "Received from the MSX",
-	"Fallo al recibir del MSX": "Could not receive from the MSX",
+	"Dragon conectado":            "Dragon connected",
+	"Dragon desconectado":         "Dragon disconnected",
+	"Enviado al Dragon":           "Sent to the Dragon",
+	"Ya existe en el Dragon":      "Already on the Dragon",
+	"Fallo al enviar al Dragon":   "Could not send to the Dragon",
+	"Recibido del Dragon":         "Received from the Dragon",
+	"Fallo al recibir del Dragon": "Could not receive from the Dragon",
 }
 
 var spanish = true
@@ -94,7 +94,7 @@ type trayMenu struct {
 
 func trayReady() {
 	traySetIcon("wait")
-	systray.SetTooltip("MSXDrop")
+	systray.SetTooltip("DragonRemote")
 	m := trayMenu{}
 	m.status = systray.AddMenuItem(tt("starting"), "")
 	m.status.Disable()
@@ -140,7 +140,7 @@ func trayReady() {
 			}
 		}
 		if !trayHost() {
-			notify("MSXRemote", tt("noTray"), true)
+			notify("DragonRemote", tt("noTray"), true)
 			url, _ := runningURL()
 			openThing(url)
 		}
@@ -290,7 +290,7 @@ func trayUpdate(st *State, m trayMenu) {
 		}
 		set("icon", icon, traySetIcon)
 		set("status", status, m.status.SetTitle)
-		set("tooltip", "MSXDrop · "+status, systray.SetTooltip)
+		set("tooltip", "DragonRemote · "+status, systray.SetTooltip)
 		set("title", title, traySetTitle)
 		hint := tt("hintNoIP")
 		if len(s.Addresses) > 0 {

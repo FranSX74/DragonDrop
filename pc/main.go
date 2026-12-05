@@ -1,5 +1,5 @@
 // dragondrop: send files from the PC to an MSX over UNAPI TCP/IP, receive the
-// files MSXSEND sends, and drive the MSX that has MSXR loaded.
+// files MSXSEND sends, and drive the Dragon that has MSXR loaded.
 package main
 
 import (
@@ -133,7 +133,7 @@ func (a args) int(k string, def int) int {
 	return n
 }
 
-const usage = `dragondrop %s: envía archivos del PC a un MSX por UNAPI TCP/IP
+const usage = `dragondrop %s: envía archivos del PC a un Dragon por el módem (6551)
 
 Uso: dragondrop ORDEN [opciones]
 
@@ -141,7 +141,7 @@ Uso: dragondrop ORDEN [opciones]
                        servicio (lo arranca systemd: dragondrop on)
   on | off | toggle    arrancar o parar el servicio
   status [--json]      estado
-  send [-o] ARCHIVO... poner archivos en la cola (-o: sobrescribir en el MSX)
+  send [-o] ARCHIVO... poner archivos en la cola (-o: sobrescribir en el Dragon)
   pick [-o]            elegir archivos con el selector y enviarlos
   cancel [ID]          cancelar un envío (o todos)
   resend [-o] ID       reenviar un archivo del historial
@@ -149,9 +149,9 @@ Uso: dragondrop ORDEN [opciones]
   ui                   abrir la página web (arranca el servicio si hace falta)
   tray                 servicio con icono en la bandeja (Windows, Linux, FreeBSD) o la barra de menús (macOS)
   inbox [DIR] [--pick] [--open]
-                       carpeta donde se guarda lo que manda MSXSEND
+                       carpeta donde se guarda lo que manda DRAGSEND
   remote screen|type|paste|console|info|put|get|run ...
-                       manejar el MSX que tiene MSXR cargado
+                       manejar el Dragon que tiene DragonR cargado
       type TEXTO [--raw] [--wait SEG] [--slow SEG]   \n o \r = Enter
       paste [TEXTO | -]                              del portapapeles si no hay texto
       console [--interval SEG]
@@ -219,7 +219,7 @@ func main() {
 		cmdSend(a.pos, a.has("--overwrite"))
 	case "pick":
 		a := parseArgs(rest, over, oAlias)
-		if files := pickFiles("Enviar al MSX"); len(files) > 0 {
+		if files := pickFiles("Enviar al Dragon"); len(files) > 0 {
 			cmdSend(files, a.has("--overwrite"))
 		}
 	case "cancel":
@@ -314,13 +314,13 @@ func cmdStatus(a args) {
 	m, r := st.MSX, st.Remote
 	switch {
 	case m.Connected && r.Connected:
-		fmt.Printf("MSX: conectado (%s) y %s\n", strings.TrimSpace(deref(m.Name)+" "+deref(m.IP)), strings.TrimSpace(deref(r.Agent)+" "+deref(r.IP)))
+		fmt.Printf("Dragon: conectado (%s) y %s\n", strings.TrimSpace(deref(m.Name)+" "+deref(m.IP)), strings.TrimSpace(deref(r.Agent)+" "+deref(r.IP)))
 	case m.Connected:
-		fmt.Printf("MSX: conectado (%s)\n", strings.TrimSpace(deref(m.Name)+" "+deref(m.IP)))
+		fmt.Printf("Dragon: conectado (%s)\n", strings.TrimSpace(deref(m.Name)+" "+deref(m.IP)))
 	case r.Connected:
-		fmt.Printf("MSX: conectado (%s)\n", strings.TrimSpace(deref(r.Agent)+" "+deref(r.IP)))
+		fmt.Printf("Dragon: conectado (%s)\n", strings.TrimSpace(deref(r.Agent)+" "+deref(r.IP)))
 	default:
-		fmt.Println("MSX: esperando")
+		fmt.Println("Dragon: esperando")
 	}
 	for _, i := range st.Queue {
 		fmt.Printf("  %4d %-8s %-12s %d/%d  %s\n", i.ID, i.Status, i.Name, i.Done, i.Size, i.Path)
@@ -332,7 +332,7 @@ func cmdStatus(a args) {
 		fmt.Printf("  %4d %-8s %-12s %d\n", i.ID, i.Status, i.Name, i.Size)
 	}
 	if len(st.Incoming) > 0 {
-		fmt.Println("Del MSX ->", st.Inbox)
+		fmt.Println("Del Dragon ->", st.Inbox)
 		for n, u := range st.Incoming {
 			if n == 5 {
 				break
@@ -363,7 +363,7 @@ func cmdInbox(a args) {
 		dir = a.pos[0]
 	}
 	if a.has("--pick") {
-		dir = pickFolder("Carpeta para lo que llegue del MSX", current)
+		dir = pickFolder("Carpeta para lo que llegue del Dragon", current)
 		if dir == "" {
 			return
 		}
@@ -461,7 +461,7 @@ func cmdSetupAP(a args) {
 	}
 	fmt.Printf("Red %s (2,4 GHz, canal %d, WPA2) creada en %s. IP del PC: 10.42.0.1\n", ap.SSID, ap.Channel, ap.Ifname)
 	if _, err := exec.LookPath("dnsmasq"); err != nil {
-		fmt.Println("AVISO: falta dnsmasq (NetworkManager lo usa para dar IP al MSX): sudo pacman -S dnsmasq")
+		fmt.Println("AVISO: falta dnsmasq (NetworkManager lo usa para dar IP al Dragon): sudo pacman -S dnsmasq")
 	}
 }
 

@@ -197,7 +197,7 @@ func windowsSleep(ms uint32) { windows.SleepEx(ms, false) }
 
 func errorBox(msg string) {
 	const MB_OK_ICONERROR = 0x10
-	pMsgBox.Call(0, uintptr(unsafe.Pointer(utf16Ptr(msg))), uintptr(unsafe.Pointer(utf16Ptr("MSXRemote"))), MB_OK_ICONERROR)
+	pMsgBox.Call(0, uintptr(unsafe.Pointer(utf16Ptr(msg))), uintptr(unsafe.Pointer(utf16Ptr("DragonRemote"))), MB_OK_ICONERROR)
 }
 
 func spanishUI() bool {
@@ -213,7 +213,7 @@ func autostartEnabled() bool {
 		return false
 	}
 	defer k.Close()
-	_, _, err = k.GetStringValue("MSXRemote")
+	_, _, err = k.GetStringValue("DragonRemote")
 	return err == nil
 }
 
@@ -224,7 +224,7 @@ func setAutostart(on bool) error {
 	}
 	defer k.Close()
 	if !on {
-		if err := k.DeleteValue("MSXRemote"); err != nil && err != registry.ErrNotExist {
+		if err := k.DeleteValue("DragonRemote"); err != nil && err != registry.ErrNotExist {
 			return err
 		}
 		return nil
@@ -233,5 +233,5 @@ func setAutostart(on bool) error {
 	if err != nil {
 		return err
 	}
-	return k.SetStringValue("MSXRemote", `"`+self+`"`)
+	return k.SetStringValue("DragonRemote", `"`+self+`"`)
 }
