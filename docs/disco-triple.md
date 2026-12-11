@@ -54,3 +54,14 @@ OS9-V2.0.vdk-o-zip [carpeta]`. La imagen VDK de Eurohard se aporta como
 entrada local. El script usa LWTOOLS, Toolshed y los repositorios locales
 de NitrOS-9 y DragonTerm. Usa una carpeta nueva al reconstruir para conservar
 los archivos guardados en la imagen anterior.
+
+## RetroTerm y RetroBBS
+
+La unidad 1 incluye los binarios `RT*.BIN` de RetroTerm. Para la pantalla
+nativa, ejecuta `CLEAR 200,&H27FF` y luego `LOADM"RTVDG.BIN:1":EXEC`.
+
+En OS-9 ejecuta `retros9 127.0.0.1:6400` y en NitrOS-9 Level 1 ejecuta
+`retron1 127.0.0.1:6400`, si RetroBBS se ejecuta en el mismo PC que XRoar.
+Para las tarjetas usa `retrowp`, `retrowp2`, `retross` o `retrossm`.
+La variante CRT9128 usa `/Vid80` y requiere cargar el controlador de su
+tarjeta antes de entrar.
