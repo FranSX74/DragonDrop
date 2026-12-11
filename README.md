@@ -31,6 +31,9 @@ load /d0/cmds/acia51
 
 El 6551 guarda un solo byte. Si el Dragon lee el disquete mientras el PC manda datos, se pueden perder bytes: dragondrop lo evita porque el PC espera cada respuesta; en dragonr, una trama dañada se descarta y el PC repite la petición.
 
+Para arrancar HDB-DOS, OS-9 v2.0 y NitrOS-9 desde un mismo disco IDE,
+consulta la [guía del disco con los tres sistemas](docs/disco-triple.md).
+
 ## Requisitos
 
 - Dragon 64 con el 6551 en `$FF04` y un módem Hayes que acepte `ATDT host:puerto`.

@@ -100,6 +100,34 @@ Estado y siguiente paso. Se actualiza tras cada paso.
   level1/cmds/dterm.asm con DD51=1). startup: printerr, setime </term, load acia51,
   xmode /t1 baud=6, go51. os9-test y os9r-test (con OS9PRE) pasan en 51 columnas.
 
+## IDE en OS-9 Level 1 original
+
+- (2026-12-07) Validado `/h0` en XRoar Ferpect con OS-9 Level 1 v1.2 y v2.0 de
+  Eurohard (1985), ambos arrancados desde disquete. Se usaron `CCIDE` y `H0` de
+  `nitros9/archive/drivers/ide`, ensamblados para 6809 y Level 1. Cada versión
+  leyó un fichero de prueba y creó otro de 769 bytes. La extracción posterior
+  coincidió byte a byte, `os9 dcheck` dio cero errores y las dos unidades de
+  HDB-DOS al final de las copias quedaron idénticas a las de la imagen original.
+- El error 214 se reprodujo con el IDE en `$FF50` y la E/S del MultiPak en
+  el slot de la disquetera. El WD279x respondía también en `$FF50–$FF53` y
+  sobrescribía en el bus el byte bajo de cada palabra IDE. Con IDE en slot 1 y
+  DOSplus en slot 4, la prueba pasó al escribir `$30` en `$FF7F` mientras usaba
+  `/h0` y `$33` al acabar. También pasó en el emulador con `cart-opt
+  ide-addr=0xff70` y el descriptor `H0` en `$FF70`, manteniendo el enrutado del
+  MultiPak en el slot 4.
+- La prueba usó una partición RBF desde LBA 0 con 259624 sectores lógicos de
+  256 bytes, 64 sectores por clúster y un mapa de asignación de 508 bytes.
+  La imagen triple posterior amplía ese formato a 262144 sectores lógicos.
+
+- (2026-12-07) `tools/mktriple.sh` empaqueta dos particiones RBF de 64 MiB y
+  cuatro unidades HDB-DOS. La unidad 0 ejecuta el menú, la 1 contiene las
+  utilidades y las pistas finales de 2 y 3 arrancan OS-9 y NitrOS-9.
+  Comprobados los tres arranques, escrituras independientes en ambas
+  particiones y transferencias con DragonDROP desde XRoar. En Eurohard,
+  `ACIA51` edición 4 con `xmode /t1 baud=6` completa DragonSend. La edición 5
+  del disco (`acia51.new`) establecía la conexión, pero se quedaba esperando
+  tras enviar el nombre del archivo. Véase [la guía](docs/disco-triple.md).
+
 ## Cómo probar
 - test/remote-test.sh dragondos   |   test/remote-test.sh hdbdos   (PORT=16807 por defecto)
 - tools/patchhost.py BIN host:puerto cambia la dirección del PC dentro de DRAGONR.
