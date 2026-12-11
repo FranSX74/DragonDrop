@@ -106,3 +106,15 @@ En NitrOS-9 a 9600 baudios: unos 400 B/s al escribir en el Dragon y 1 KB/s al le
 ## Pendiente
 
 - dragonr en OS-9 Level 2: el lector de la tubería escribe en la memoria del padre, y eso solo vale en Level 1.
+
+## Descargas y licencia
+
+Las [versiones publicadas](https://github.com/FranSX74/DragonDrop/releases)
+incluyen el cliente para el Dragon y el servicio para PC. Para crear un
+disco de arranque con OS-9, usa tu imagen base con los scripts documentados
+arriba. El código de DragonDrop se distribuye bajo la [licencia MIT](LICENSE).
+La biblioteca integrada de bandeja conserva su
+[licencia Apache 2.0](pc/third_party/systray/LICENSE).
+
+DragonDrop, DragonSend y DragonR forman parte de
+[Dragon Net Tools](https://github.com/FranSX74/Dragon-Net-Tools).
